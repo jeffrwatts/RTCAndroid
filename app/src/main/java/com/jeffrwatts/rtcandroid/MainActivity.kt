@@ -9,9 +9,21 @@ import android.util.Log
 import android.widget.Button
 import android.widget.Toast
 import androidx.core.content.edit
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.request.*
+import io.ktor.client.response.*
+import io.ktor.http.*
+import io.ktor.util.*
+import kotlinx.coroutines.*
 import net.openid.appauth.*
 import org.json.JSONException
+import org.json.JSONObject
+import kotlin.coroutines.CoroutineContext
+import kotlin.reflect.jvm.internal.impl.serialization.deserialization.descriptors.DeserializedMemberDescriptor
 
+@KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
     // If receiving an empty device list, go to https://nestservices.google.com/partnerconnections and enable the devices.
     companion object {
@@ -23,6 +35,8 @@ class MainActivity : AppCompatActivity() {
         private const val authorization_scope = "openid email profile https://www.googleapis.com/auth/sdm.service"
         private const val discovery_uri = "https://accounts.google.com/"
 
+        private const val sdm_endpoint = "https://smartdevicemanagement.googleapis.com/v1"
+        private const val sdm_projectid = "802051ff-ce2c-4cd6-a9d8-d20e97f87f93"
 
         private const val STORE_NAME = "AuthState"
         private const val KEY_STATE = "state"
@@ -95,8 +109,22 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun doGetDevices(accessToken: String) {
-
+    private fun doGetDevices(accessToken: String) = CoroutineScope(Dispatchers.IO).launch {
+        val client = HttpClient(CIO)
+        val uri = String.format("%s/enterprises/%s/devices", sdm_endpoint, sdm_projectid)
+        val response: HttpResponse = client.request (uri){
+            // Configure request parameters exposed by HttpRequestBuilder
+            method = HttpMethod.Get
+            headers {
+                append(HttpHeaders.Authorization, "Bearer $accessToken")
+            }
+        }
+        if (response.status == HttpStatusCode.OK) {
+            val devicesString = response.receive<String>()
+            Log.d(TAG, "Response OK.")
+        } else {
+            Log.d(TAG, "Response Failed.")
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -152,6 +180,23 @@ class MainActivity : AppCompatActivity() {
             else {
                 remove(KEY_STATE)
             }
+        }
+    }
+
+    private fun writeGetDevicesResponse(response: String) {
+        getSharedPreferences("getDevicesResponse", MODE_PRIVATE).edit() {
+            putString("getDevicesResponse", response)
+        }
+    }
+
+    private fun readGetDevicesResponse(): String? {
+        return getSharedPreferences("getDevicesResponse", MODE_PRIVATE).getString("getDevicesResponse", "")
+    }
+
+    private fun testParsing() {
+        val response = readGetDevicesResponse()
+        response?.let {
+            val json = JSONObject(it)
         }
     }
 }
