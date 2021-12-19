@@ -1,16 +1,15 @@
 package com.jeffrwatts.rtcandroid
 
 import android.content.Intent
-import android.content.SharedPreferences
 import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.Toast
 import androidx.core.content.edit
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -20,52 +19,37 @@ import io.ktor.http.*
 import io.ktor.util.*
 import kotlinx.coroutines.*
 import net.openid.appauth.*
-import org.json.JSONException
-import org.json.JSONObject
 import java.lang.Exception
-import kotlin.coroutines.CoroutineContext
-import kotlin.reflect.jvm.internal.impl.serialization.deserialization.descriptors.DeserializedMemberDescriptor
 
 @KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
     // If receiving an empty device list, go to https://nestservices.google.com/partnerconnections and enable the devices.
+    private val TAG =MainActivity::javaClass.name
+
     companion object {
-        private val TAG =MainActivity::javaClass.name
         private const val AUTH_REQUEST_CODE = 1
-
-        private const val client_id = "621112447096-dsnss8dhnt6jiq759u4dfs6db6s4i05k.apps.googleusercontent.com"
-        private const val redirect_uri = "com.googleusercontent.apps.621112447096-dsnss8dhnt6jiq759u4dfs6db6s4i05k:/oauth2redirect"
-        private const val authorization_scope = "openid email profile https://www.googleapis.com/auth/sdm.service"
-        private const val discovery_uri = "https://accounts.google.com/"
-
-        private const val sdm_endpoint = "https://smartdevicemanagement.googleapis.com/v1"
-        private const val sdm_projectid = "802051ff-ce2c-4cd6-a9d8-d20e97f87f93"
-
-        private const val STORE_NAME = "AuthState"
-        private const val KEY_STATE = "state"
     }
 
     private lateinit var buttonGetDevices: Button
     private lateinit var buttonAuthenticate: Button
-    private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private lateinit var authService: AuthorizationService
-    private var authState: AuthState = AuthState()
+    private lateinit var authStateManager: AuthStateManager
+    private var authServiceConfig: AuthorizationServiceConfiguration? = null
+    private var devices: List<Device> = emptyList()
 
-    private lateinit var sharedPrefs: SharedPreferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        testParsing()
-
-        sharedPrefs = getSharedPreferences(STORE_NAME, MODE_PRIVATE)
-        authState = readState()
+        authStateManager = AuthStateManager(applicationContext)
 
         authService = AuthorizationService(this)
 
+        UpdateDevices()
+
         AuthorizationServiceConfiguration.fetchFromIssuer(
-            Uri.parse(discovery_uri),
+            Uri.parse(Constants.discovery_uri),
             AuthorizationServiceConfiguration.RetrieveConfigurationCallback() { serviceConfiguration, ex ->
                 if (ex != null) {
                     Log.e(TAG, "failed to fetch configuration")
@@ -73,7 +57,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 authServiceConfig = serviceConfiguration
                 buttonAuthenticate.isEnabled = true
-                buttonGetDevices.isEnabled = authState.isAuthorized
+                buttonGetDevices.isEnabled = authStateManager.getCurrent().isAuthorized
             })
 
         buttonAuthenticate = findViewById<Button>(R.id.buttonAuthenticate)
@@ -91,8 +75,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun doAuthorization() {
         authServiceConfig?.let {
-            val authRequest = AuthorizationRequest.Builder(it, client_id, ResponseTypeValues.CODE, Uri.parse(redirect_uri))
-                .setScope(authorization_scope)
+            val authRequest = AuthorizationRequest.Builder(it, Constants.client_id, ResponseTypeValues.CODE, Uri.parse(Constants.redirect_uri))
+                .setScope(Constants.authorization_scope)
                 .build()
             val authIntent = authService.getAuthorizationRequestIntent(authRequest)
 
@@ -101,35 +85,80 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getDevices() {
-        authState.performActionWithFreshTokens(authService, object: AuthState.AuthStateAction {
-            override fun execute(
-                accessToken: String?,
-                idToken: String?,
-                ex: AuthorizationException?
-            ) {
+        authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction {
+            override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
                 accessToken?.let {
-                    doGetDevices(it)
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val client = HttpClient(CIO)
+                        val uri = String.format("%s/enterprises/%s/devices", Constants.sdm_endpoint, Constants.sdm_projectid)
+                        val response: HttpResponse = client.request (uri){
+                            // Configure request parameters exposed by HttpRequestBuilder
+                            method = HttpMethod.Get
+                            headers {
+                                append(HttpHeaders.Authorization, "Bearer $accessToken")
+                            }
+                        }
+                        if (response.status == HttpStatusCode.OK) {
+                            val devicesResponse = response.receive<String>()
+                            val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
+                            devices = parsedDeviceResponse.devices
+                            runOnUiThread {
+                                UpdateDevices()
+                            }
+                        } else {
+                            runOnUiThread {
+                                Toast.makeText(this@MainActivity, "get devices returned ${response.status}", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 }
             }
         })
     }
 
-    private fun doGetDevices(accessToken: String) = CoroutineScope(Dispatchers.IO).launch {
-        val client = HttpClient(CIO)
-        val uri = String.format("%s/enterprises/%s/devices", sdm_endpoint, sdm_projectid)
-        val response: HttpResponse = client.request (uri){
-            // Configure request parameters exposed by HttpRequestBuilder
-            method = HttpMethod.Get
-            headers {
-                append(HttpHeaders.Authorization, "Bearer $accessToken")
+    private fun UpdateDevices() {
+        val buttonDevice0 = findViewById<Button>(R.id.buttonDevice0)
+        val buttonDevice1 = findViewById<Button>(R.id.buttonDevice1)
+        val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
+        val buttonDevice3 = findViewById<Button>(R.id.buttonDevice3)
+
+        if (devices.isNotEmpty()) {
+            buttonDevice0.visibility = View.VISIBLE
+            buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
+            buttonDevice0.setOnClickListener {
+                val intent = Intent(this, ViewCameraActivity::class.java)
+                intent.putExtra(ViewCameraActivity.extra_device_name, devices[0].name)
+                startActivity(intent)
             }
-        }
-        if (response.status == HttpStatusCode.OK) {
-            val devicesResponse = response.receive<String>()
-            val devices = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
-            Log.d(TAG, "Response OK.")
+
+            buttonDevice1.visibility = View.VISIBLE
+            buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
+            buttonDevice1.setOnClickListener {
+                val intent = Intent(this, ViewCameraActivity::class.java)
+                intent.putExtra(ViewCameraActivity.extra_device_name, devices[1].name)
+                startActivity(intent)
+            }
+
+            buttonDevice2.visibility = View.VISIBLE
+            buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
+            buttonDevice2.setOnClickListener {
+                val intent = Intent(this, ViewCameraActivity::class.java)
+                intent.putExtra(ViewCameraActivity.extra_device_name, devices[2].name)
+                startActivity(intent)
+            }
+
+            buttonDevice3.visibility = View.VISIBLE
+            buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
+            buttonDevice3.setOnClickListener {
+                val intent = Intent(this, ViewCameraActivity::class.java)
+                intent.putExtra(ViewCameraActivity.extra_device_name, devices[3].name)
+                startActivity(intent)
+            }
         } else {
-            Log.d(TAG, "Response Failed.")
+            buttonDevice0.visibility = View.GONE
+            buttonDevice1.visibility = View.GONE
+            buttonDevice2.visibility = View.GONE
+            buttonDevice3.visibility = View.GONE
         }
     }
 
@@ -138,8 +167,7 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == AUTH_REQUEST_CODE) {
             val auth_response = AuthorizationResponse.fromIntent(data!!)
             val ex = AuthorizationException.fromIntent(data)
-            authState.update(auth_response, ex)
-            writeState(authState)
+            authStateManager.updateAfterAuthorization(auth_response, ex)
 
             auth_response?.let {
                 authService.performTokenRequest(it.createTokenExchangeRequest(), object : AuthorizationService.TokenResponseCallback {
@@ -147,8 +175,8 @@ class MainActivity : AppCompatActivity() {
                         token_response: TokenResponse?,
                         ex: AuthorizationException?
                     ) {
-                        authState.update(token_response, ex)
-                        writeState(authState)
+                        authStateManager.updateAfterTokenResponse(token_response, ex)
+
                         token_response?.let {
                             buttonGetDevices.isEnabled = true
                         }
@@ -164,28 +192,6 @@ class MainActivity : AppCompatActivity() {
             }
         } else {
             Toast.makeText(this@MainActivity, "onActivityResult failed {${resultCode}}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun readState(): AuthState {
-        val currentState = sharedPrefs.getString(KEY_STATE, null)
-        currentState?.let {
-            return try {
-                AuthState.jsonDeserialize(it)
-            } catch (e: JSONException) {
-                AuthState()
-            }
-        }
-        return AuthState()
-    }
-
-    private fun writeState(authState: AuthState?) {
-        sharedPrefs.edit {
-            if (authState != null)
-                putString(KEY_STATE, authState.jsonSerializeString())
-            else {
-                remove(KEY_STATE)
-            }
         }
     }
 
