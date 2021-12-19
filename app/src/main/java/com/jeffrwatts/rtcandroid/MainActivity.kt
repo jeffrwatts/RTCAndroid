@@ -194,28 +194,4 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this@MainActivity, "onActivityResult failed {${resultCode}}", Toast.LENGTH_LONG).show()
         }
     }
-
-    private fun writeGetDevicesResponse(response: String) {
-        getSharedPreferences("getDevicesResponse", MODE_PRIVATE).edit {
-            putString("getDevicesResponse", response)
-        }
-    }
-
-    private fun readGetDevicesResponse(): String? {
-        return getSharedPreferences("getDevicesResponse", MODE_PRIVATE).getString("getDevicesResponse", "")
-    }
-
-    private fun testParsing () {
-        val devicesResponse = readGetDevicesResponse()
-        devicesResponse?.let {
-            try {
-                val devices = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
-                val device = devices.devices[0]
-                val deviceName = device.name
-                val deviceType = device.assignee
-            } catch (e: Exception) {
-                Log.e(TAG, "Parsing Failed", e)
-            }
-        }
-    }
 }
