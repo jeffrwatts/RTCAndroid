@@ -9,6 +9,8 @@ import android.util.Log
 import android.widget.Button
 import android.widget.Toast
 import androidx.core.content.edit
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -20,6 +22,7 @@ import kotlinx.coroutines.*
 import net.openid.appauth.*
 import org.json.JSONException
 import org.json.JSONObject
+import java.lang.Exception
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.jvm.internal.impl.serialization.deserialization.descriptors.DeserializedMemberDescriptor
 
@@ -53,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        testParsing()
 
         sharedPrefs = getSharedPreferences(STORE_NAME, MODE_PRIVATE)
         authState = readState()
@@ -120,7 +125,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         if (response.status == HttpStatusCode.OK) {
-            val devicesString = response.receive<String>()
+            val devicesResponse = response.receive<String>()
+            val devices = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
             Log.d(TAG, "Response OK.")
         } else {
             Log.d(TAG, "Response Failed.")
@@ -184,7 +190,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun writeGetDevicesResponse(response: String) {
-        getSharedPreferences("getDevicesResponse", MODE_PRIVATE).edit() {
+        getSharedPreferences("getDevicesResponse", MODE_PRIVATE).edit {
             putString("getDevicesResponse", response)
         }
     }
@@ -193,10 +199,17 @@ class MainActivity : AppCompatActivity() {
         return getSharedPreferences("getDevicesResponse", MODE_PRIVATE).getString("getDevicesResponse", "")
     }
 
-    private fun testParsing() {
-        val response = readGetDevicesResponse()
-        response?.let {
-            val json = JSONObject(it)
+    private fun testParsing () {
+        val devicesResponse = readGetDevicesResponse()
+        devicesResponse?.let {
+            try {
+                val devices = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
+                val device = devices.devices[0]
+                val deviceName = device.name
+                val deviceType = device.assignee
+            } catch (e: Exception) {
+                Log.e(TAG, "Parsing Failed", e)
+            }
         }
     }
 }
