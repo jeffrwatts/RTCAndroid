@@ -8,7 +8,6 @@ import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.Toast
-import androidx.core.content.edit
 import com.google.gson.Gson
 import io.ktor.client.*
 import io.ktor.client.call.*
@@ -19,7 +18,6 @@ import io.ktor.http.*
 import io.ktor.util.*
 import kotlinx.coroutines.*
 import net.openid.appauth.*
-import java.lang.Exception
 
 @KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
@@ -42,11 +40,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        authStateManager = AuthStateManager(applicationContext)
-
         authService = AuthorizationService(this)
-
-        UpdateDevices()
+        authStateManager = AuthStateManager(applicationContext)
 
         AuthorizationServiceConfiguration.fetchFromIssuer(
             Uri.parse(Constants.discovery_uri),
@@ -60,6 +55,18 @@ class MainActivity : AppCompatActivity() {
                 buttonGetDevices.isEnabled = authStateManager.getCurrent().isAuthorized
             })
 
+        val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
+        buttonServeCamera.setOnClickListener {
+            val intent = Intent(this, ServeCameraActivity::class.java)
+            startActivity(intent)
+        }
+
+        val buttonViewCamera = findViewById<Button>(R.id.buttonViewCamera)
+        buttonViewCamera.setOnClickListener {
+            val intent = Intent(this, ViewCameraActivity::class.java)
+            startActivity(intent)
+        }
+
         buttonAuthenticate = findViewById<Button>(R.id.buttonAuthenticate)
         buttonAuthenticate.isEnabled = false
         buttonAuthenticate.setOnClickListener {
@@ -71,6 +78,8 @@ class MainActivity : AppCompatActivity() {
         buttonGetDevices.setOnClickListener {
             getDevices()
         }
+
+        UpdateDevices()
     }
 
     private fun doAuthorization() {
@@ -126,32 +135,32 @@ class MainActivity : AppCompatActivity() {
             buttonDevice0.visibility = View.VISIBLE
             buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
             buttonDevice0.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[0].name)
+                val intent = Intent(this, ViewNestCameraActivity::class.java)
+                intent.putExtra(ViewNestCameraActivity.extra_device_name, devices[0].name)
                 startActivity(intent)
             }
 
             buttonDevice1.visibility = View.VISIBLE
             buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
             buttonDevice1.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[1].name)
+                val intent = Intent(this, ViewNestCameraActivity::class.java)
+                intent.putExtra(ViewNestCameraActivity.extra_device_name, devices[1].name)
                 startActivity(intent)
             }
 
             buttonDevice2.visibility = View.VISIBLE
             buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
             buttonDevice2.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[2].name)
+                val intent = Intent(this, ViewNestCameraActivity::class.java)
+                intent.putExtra(ViewNestCameraActivity.extra_device_name, devices[2].name)
                 startActivity(intent)
             }
 
             buttonDevice3.visibility = View.VISIBLE
             buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
             buttonDevice3.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[3].name)
+                val intent = Intent(this, ViewNestCameraActivity::class.java)
+                intent.putExtra(ViewNestCameraActivity.extra_device_name, devices[3].name)
                 startActivity(intent)
             }
         } else {

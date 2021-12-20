@@ -12,7 +12,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.RTCAndroid">
         <activity
+            android:name=".ServeCameraActivity"
+            android:exported="false" />
+        <activity
             android:name=".ViewCameraActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ViewNestCameraActivity"
             android:exported="false" />
         <activity
             android:name=".MainActivity"
