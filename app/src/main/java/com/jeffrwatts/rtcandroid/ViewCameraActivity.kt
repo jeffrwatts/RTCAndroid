@@ -5,11 +5,28 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Button
 import android.widget.Toast
+import com.google.gson.Gson
+import io.ktor.client.*
+import io.ktor.client.call.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.request.*
+import io.ktor.client.response.*
+import io.ktor.http.*
+import io.ktor.util.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.io.readUTF8Line
+import kotlinx.coroutines.launch
+import net.openid.appauth.AuthState
+import net.openid.appauth.AuthorizationException
+import net.openid.appauth.AuthorizationService
+import org.json.JSONObject
 import org.webrtc.*
 import java.lang.Exception
+import java.lang.StringBuilder
 
 class ViewCameraActivity : AppCompatActivity() {
-    private val TAG =ViewCameraActivity::javaClass.name
+    private val TAG = "ViewCameraActivity"
 
     companion object {
         const val extra_device_name = "device_name"
@@ -25,6 +42,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private lateinit var buttonSendOffer: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
+    private lateinit var authService: AuthorizationService
     private lateinit var authStateManager: AuthStateManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,6 +54,7 @@ class ViewCameraActivity : AppCompatActivity() {
             finish()
         }
 
+        authService = AuthorizationService(this)
         authStateManager = AuthStateManager(applicationContext)
 
         buttonCreateOffer = findViewById<Button>(R.id.buttonCreateOffer)
@@ -47,7 +66,9 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer = findViewById<Button>(R.id.buttonSendOffer)
         buttonSendOffer.isEnabled = false
         buttonSendOffer.setOnClickListener {
-            sendOffer()
+            sdpOffer?.description?.let {
+                sendOffer(it)
+            }
         }
 
         surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
@@ -70,7 +91,13 @@ class ViewCameraActivity : AppCompatActivity() {
             val options = PeerConnectionFactory.InitializationOptions.builder(applicationContext)
                 .createInitializationOptions()
             PeerConnectionFactory.initialize(options)
-            PeerConnectionFactory.builder().createPeerConnectionFactory()
+            PeerConnectionFactory.builder()
+                .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
+                .setOptions(PeerConnectionFactory.Options().apply {
+                    disableEncryption = true
+                    disableNetworkMonitor = true
+                })
+                .createPeerConnectionFactory()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to create PeerConnectionFactory.", e)
             null
@@ -85,23 +112,24 @@ class ViewCameraActivity : AppCompatActivity() {
 
             peerConnection = peerConnectionFactory.createPeerConnection(iceServers, object: PeerConnection.Observer {
                 override fun onSignalingChange(p0: PeerConnection.SignalingState?) {
-                    Log.d(TAG, "onSignalingChange")
+                    Log.d(TAG, "onSignalingChange: ${p0?.name}")
                 }
 
                 override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
-                    Log.d(TAG, "onIceConnectionChange")
+                    Log.d(TAG, "onIceConnectionChange: ${p0?.name}")
                 }
 
                 override fun onIceConnectionReceivingChange(p0: Boolean) {
-                    Log.d(TAG, "onIceConnectionReceivingChange")
+                    Log.d(TAG, "onIceConnectionReceivingChange: ${p0}")
                 }
 
                 override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {
-                    Log.d(TAG, "onIceGatheringChange")
+                    Log.d(TAG, "onIceGatheringChange ${p0?.name}")
                 }
 
                 override fun onIceCandidate(p0: IceCandidate?) {
-                    Log.d(TAG, "onIceCandidate")
+                    Log.d(TAG, "onIceCandidate: ${p0?.serverUrl}")
+                    peerConnection?.addIceCandidate(p0)
                 }
 
                 override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {
@@ -129,6 +157,7 @@ class ViewCameraActivity : AppCompatActivity() {
                 }
             })
             buttonCreateOffer.isEnabled = true
+            buttonSendOffer.isEnabled = true
         } catch (e: Exception) {
             Toast.makeText(this@ViewCameraActivity, "Failed createPeerConnection", Toast.LENGTH_LONG).show()
             Log.e(TAG, "Failed createPeerConnection", e)
@@ -144,27 +173,26 @@ class ViewCameraActivity : AppCompatActivity() {
 
             it.createOffer(object: SdpObserver{
                 override fun onCreateSuccess(p0: SessionDescription?) {
-                    Log.d(TAG, "onCreateSuccess")
+                    Log.d(TAG, "createOffer::onCreateSuccess")
                     sdpOffer = p0
                     it.setLocalDescription(object: SdpObserver{
                         override fun onCreateSuccess(p0: SessionDescription?) {
-                            Log.d(TAG, "onCreateSuccess")
+                            Log.d(TAG, "setLocalDescription::onCreateSuccess")
                         }
 
                         override fun onSetSuccess() {
-                            Log.d(TAG, "onSetSuccess")
-                            buttonSendOffer.isEnabled = true
+                            Log.d(TAG, "setLocalDescription::onSetSuccess")
                         }
 
                         override fun onCreateFailure(p0: String?) {
-                            Log.d(TAG, "onCreateFailure: ${p0}")
+                            Log.d(TAG, "setLocalDescription::onCreateFailure: ${p0}")
                             runOnUiThread {
                                 Toast.makeText(this@ViewCameraActivity, "SetLocalDescription: onCreateFailure.", Toast.LENGTH_LONG).show()
                             }
                         }
 
                         override fun onSetFailure(p0: String?) {
-                            Log.d(TAG, "onSetFailure: ${p0}")
+                            Log.d(TAG, "setLocalDescription::onSetFailure: ${p0}")
                             runOnUiThread {
                                 Toast.makeText(this@ViewCameraActivity, "SetLocalDescription: onSetFailure ${p0}.", Toast.LENGTH_LONG).show()
                             }
@@ -173,18 +201,18 @@ class ViewCameraActivity : AppCompatActivity() {
                 }
 
                 override fun onSetSuccess() {
-                    Log.d(TAG, "onSetSuccess")
+                    Log.d(TAG, "createOffer::onSetSuccess")
                 }
 
                 override fun onCreateFailure(p0: String?) {
-                    Log.d(TAG, "onCreateFailure: ${p0}")
+                    Log.d(TAG, "createOffer::onCreateFailure: ${p0}")
                     runOnUiThread {
                         Toast.makeText(this@ViewCameraActivity, "CreateOffer: onCreateFailure.", Toast.LENGTH_LONG).show()
                     }
                 }
 
                 override fun onSetFailure(p0: String?) {
-                    Log.d(TAG, "onSetFailure: ${p0}")
+                    Log.d(TAG, "createOffer::onSetFailure: ${p0}")
                     runOnUiThread {
                         Toast.makeText(this@ViewCameraActivity, "CreateOffer: onSetFailure.", Toast.LENGTH_LONG).show()
                     }
@@ -193,7 +221,49 @@ class ViewCameraActivity : AppCompatActivity() {
         }
     }
 
-    private fun sendOffer() {
-        Toast.makeText(this, "TODO", Toast.LENGTH_LONG).show()
+    private fun buildGenerateWbRtcCommand (sdpOffer: String): String {
+        val jsonCommand = JSONObject("{ \"command\" : \"sdm.devices.commands.CameraLiveStream.GenerateWebRtcStream\"}")
+        val jsonSdpOffer = JSONObject()
+        jsonSdpOffer.put("sdpOffer", sdpOffer)
+        jsonCommand.put("params", jsonSdpOffer)
+        val json = jsonCommand.toString()
+        return json
+    }
+
+    @KtorExperimentalAPI
+    private fun sendOffer(sdpOffer: String) {
+        authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
+            override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
+                accessToken?.let {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val client = HttpClient(CIO)
+                        val uri = String.format("%s/%s/:executeCommand", Constants.sdm_endpoint, device_name)
+                        val response: HttpResponse = client.request (uri){
+                            // Configure request parameters exposed by HttpRequestBuilder
+                            method = HttpMethod.Post
+                            headers {
+                                append(HttpHeaders.Authorization, "Bearer $accessToken")
+                            }
+                            val command = buildGenerateWbRtcCommand(sdpOffer)
+                            body = command
+                        }
+
+                        //val responseBody = response.receive<String>()
+                        if (response.status == HttpStatusCode.OK) {
+                            Log.d(TAG, "GenerateWbRtcCommand::Success")
+                        } else {
+                            val errorResponse = StringBuilder()
+                            var errorResponseLine = response.content.readUTF8Line()
+                            while (!errorResponseLine.isNullOrEmpty()) {
+                                errorResponse.append(errorResponseLine.toString())
+                                errorResponseLine = response.content.readUTF8Line()
+                            }
+                            val errorString = errorResponse.toString()
+                            Log.d(TAG, "GenerateWbRtcCommand: ${errorString}")
+                        }
+                    }
+                }
+            }
+        })
     }
 }
