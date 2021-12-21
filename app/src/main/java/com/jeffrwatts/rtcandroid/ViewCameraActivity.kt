@@ -62,7 +62,7 @@ class ViewCameraActivity : AppCompatActivity() {
             }
         }
 
-        signalingChannel = SignalingChannel("session1", object: SignalingClientListener{
+        signalingChannel = SignalingChannel("viewer", object: SignalingClientListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "onConnectionEstablished")
             }
@@ -116,7 +116,10 @@ class ViewCameraActivity : AppCompatActivity() {
             peerConnection = peerConnectionFactory.createPeerConnection(iceServers, object: PeerConnectionObserver() {
                 override fun onIceCandidate(p0: IceCandidate?) {
                     super.onIceCandidate(p0)
-                    peerConnection?.addIceCandidate(p0)
+                    p0?.let {
+                        peerConnection?.addIceCandidate(it)
+                        signalingChannel?.sendIceCandidate("camera", it)
+                    }
                 }
 
                 override fun onAddStream(p0: MediaStream?) {
@@ -193,6 +196,6 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun sendOffer(localSessionDescription: SessionDescription) {
-        Toast.makeText(this, "Send Offer", Toast.LENGTH_LONG).show()
+        signalingChannel?.sendSessionDescription("camera", localSessionDescription)
     }
 }

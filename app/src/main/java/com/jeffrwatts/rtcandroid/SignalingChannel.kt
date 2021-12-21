@@ -1,15 +1,17 @@
 package com.jeffrwatts.rtcandroid
 
 import android.util.Log
+import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.ktx.firestore
 import com.google.firebase.ktx.Firebase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
-class SignalingChannel (private val sessionID: String, private val listener: SignalingClientListener)
+class SignalingChannel (private val role: String, private val listener: SignalingClientListener)
     : CoroutineScope {
 
      companion object {
@@ -30,14 +32,71 @@ class SignalingChannel (private val sessionID: String, private val listener: Sig
         }
 
         db.collection("sessions")
-            .document(sessionID)
+            .document(role)
             .addSnapshotListener { snapshot, e ->
-                val data = snapshot?.data
-                Log.d(TAG, "Got Data")
+                e?.let {
+                    Log.e(TAG, "Snapshot Listener Exception", it)
+                }
+
+                snapshot?.let { snap->
+                    if (!snap.metadata.isFromCache) {
+                        snap.data?.let {
+                            if (it.containsKey("type")) {
+                                val type = it.getOrDefault("type", "").toString()
+                                val description = it.getOrDefault("description", "").toString()
+                                if (type == "OFFER" && description.isNotEmpty()) {
+                                    listener.onOfferReceived(SessionDescription(SessionDescription.Type.OFFER,description))
+                                } else if (type == "ANSWER" && description.isNotEmpty()) {
+                                    listener.onAnswerReceived(SessionDescription(SessionDescription.Type.ANSWER, description))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        db.collection("sessions").document(role)
+            .collection("candidates")
+            .addSnapshotListener { snapshot, e ->
+                e?.let {
+                    Log.e(TAG, "Snapshot Listener Exception", it)
+                }
+
+                snapshot?.let { snap->
+                    if (!snap.metadata.isFromCache) {
+                        snap.documentChanges.forEach {
+                            val data = it.document.data
+                            if (it.type == DocumentChange.Type.ADDED) {
+                                listener.onIceCandidateReceived(IceCandidate(data["sdpMid"].toString(),
+                                    Math.toIntExact(data["sdpMLineIndex"] as Long),
+                                    data["sdpCandidate"].toString()))
+                            }
+                        }
+                    }
+                }
             }
     }
 
     fun destroy() {
         job.complete()
+    }
+
+    fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription) {
+        db.collection("sessions")
+            .document(sendToRole)
+            .set(localSessionDescription)
+    }
+
+    fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate) {
+        val candidateConstant = hashMapOf(
+            "serverUrl" to iceCandidate.serverUrl,
+            "sdpMid" to iceCandidate.sdpMid,
+            "sdpMLineIndex" to iceCandidate.sdpMLineIndex,
+            "sdpCandidate" to iceCandidate.sdp
+        )
+
+        db.collection("sessions")
+            .document(sendToRole).collection("candidates")
+            .document()
+            .set(candidateConstant as Map<String, Any>)
     }
 }

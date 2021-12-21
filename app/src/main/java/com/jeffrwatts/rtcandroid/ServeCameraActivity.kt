@@ -64,7 +64,7 @@ class ServeCameraActivity : AppCompatActivity() {
             }
         }
 
-        signalingChannel = SignalingChannel("session1", object: SignalingClientListener{
+        signalingChannel = SignalingChannel("camera", object: SignalingClientListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "onConnectionEstablished")
             }
