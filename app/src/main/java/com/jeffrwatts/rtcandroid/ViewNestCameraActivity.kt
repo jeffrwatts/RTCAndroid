@@ -24,6 +24,7 @@ import org.webrtc.*
 import java.lang.Exception
 import java.lang.StringBuilder
 
+@KtorExperimentalAPI
 class ViewNestCameraActivity : AppCompatActivity() {
     private val TAG = "ViewCameraActivity"
 
@@ -31,15 +32,20 @@ class ViewNestCameraActivity : AppCompatActivity() {
         const val extra_device_name = "device_name"
     }
 
-    private var device_name: String? = null
-
-    private var sdpOffer: SessionDescription? = null
-    private var peerConnection: PeerConnection? = null
-    private val rootEglBase: EglBase = EglBase.create()
-
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
+
+    private val rootEglBase: EglBase = EglBase.create()
+    private var peerConnectionFactory: PeerConnectionFactory? = null
+    private var peerConnection: PeerConnection? = null
+    private var videoCapturer: VideoCapturer? = null
+    private var localVideoSource: VideoSource? = null
+    private var localVideoTrack: VideoTrack? = null
+
+    private var localSessionDescription: SessionDescription? = null
+
+    private var device_name: String? = null
 
     private lateinit var authService: AuthorizationService
     private lateinit var authStateManager: AuthStateManager
@@ -56,6 +62,15 @@ class ViewNestCameraActivity : AppCompatActivity() {
         authService = AuthorizationService(this)
         authStateManager = AuthStateManager(applicationContext)
 
+        // Native WebRTC library relies on SurfaceViewRenderer view to output the video data.
+        // It’s a SurfaceView that is setup to work will the callbacks of other WebRTC functionalities.
+        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
+        surfaceViewRenderer.run {
+            setMirror(true)
+            setEnableHardwareScaler(true)
+            init(rootEglBase.eglBaseContext, null)
+        }
+
         buttonCreateOffer = findViewById<Button>(R.id.buttonCreateOffer)
         buttonCreateOffer.isEnabled = false
         buttonCreateOffer.setOnClickListener {
@@ -65,28 +80,23 @@ class ViewNestCameraActivity : AppCompatActivity() {
         buttonSendOffer = findViewById<Button>(R.id.buttonSendOffer)
         buttonSendOffer.isEnabled = false
         buttonSendOffer.setOnClickListener {
-            sdpOffer?.description?.let {
+            localSessionDescription?.description?.let {
                 sendOffer(it)
             }
         }
 
-        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
-        surfaceViewRenderer.run {
-            setMirror(true)
-            setEnableHardwareScaler(true)
-            init(rootEglBase.eglBaseContext, null)
-        }
-
-        val peerConnectionFactory = createPeerConnectionFactory()
-
+        createPeerConnectionFactory()
         peerConnectionFactory?.let {
-            Log.d(TAG, "Created PeerConnectionFactory.")
             createPeerConnection(it)
+            peerConnection?.let {
+                buttonCreateOffer.isEnabled = true
+            }
         }
     }
 
-    private fun createPeerConnectionFactory(): PeerConnectionFactory? {
-        return try {
+    private fun createPeerConnectionFactory() {
+        try {
+            // Initialize PeerConnectionFactory options with tracer and H264
             val options = PeerConnectionFactory.InitializationOptions.builder(applicationContext)
                 .setEnableInternalTracer(true)
                 .setFieldTrials("WebRTC-H264HighProfile/Enabled/")
@@ -94,7 +104,8 @@ class ViewNestCameraActivity : AppCompatActivity() {
 
             PeerConnectionFactory.initialize(options)
 
-            PeerConnectionFactory.builder()
+            // Set up with DefaultVideoDecoder.
+            peerConnectionFactory = PeerConnectionFactory.builder()
                 .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
                 .setOptions(PeerConnectionFactory.Options().apply {
                     disableEncryption = true
@@ -102,68 +113,29 @@ class ViewNestCameraActivity : AppCompatActivity() {
                 })
                 .createPeerConnectionFactory()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to create PeerConnectionFactory.", e)
-            null
+            Log.e(TAG, "createPeerConnectionFactory", e)
+            Toast.makeText(this, "createPeerConnectionFactory: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
     private fun createPeerConnection (peerConnectionFactory: PeerConnectionFactory) {
         try {
-            val iceServers = listOf(
-                PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer()
-            )
+            val iceServers = listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
 
-            peerConnection = peerConnectionFactory.createPeerConnection(iceServers, object: PeerConnection.Observer {
-                override fun onSignalingChange(p0: PeerConnection.SignalingState?) {
-                    Log.d(TAG, "onSignalingChange: ${p0?.name}")
-                }
-
-                override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
-                    Log.d(TAG, "onIceConnectionChange: ${p0?.name}")
-                }
-
-                override fun onIceConnectionReceivingChange(p0: Boolean) {
-                    Log.d(TAG, "onIceConnectionReceivingChange: ${p0}")
-                }
-
-                override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {
-                    Log.d(TAG, "onIceGatheringChange ${p0?.name}")
-                }
-
+            peerConnection = peerConnectionFactory.createPeerConnection(iceServers, object: PeerConnectionObserver() {
                 override fun onIceCandidate(p0: IceCandidate?) {
-                    Log.d(TAG, "onIceCandidate: ${p0?.serverUrl}")
+                    super.onIceCandidate(p0)
                     peerConnection?.addIceCandidate(p0)
                 }
 
-                override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {
-                    Log.d(TAG, "onIceCandidatesRemoved")
-                }
-
                 override fun onAddStream(p0: MediaStream?) {
-                    Log.d(TAG, "onAddStream")
-                }
-
-                override fun onRemoveStream(p0: MediaStream?) {
-                    Log.d(TAG, "onRemoveStream")
-                }
-
-                override fun onDataChannel(p0: DataChannel?) {
-                    Log.d(TAG, "onDataChannel")
-                }
-
-                override fun onRenegotiationNeeded() {
-                    Log.d(TAG, "onRenegotiationNeeded")
-                }
-
-                override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {
-                    Log.d(TAG, "onAddTrack")
+                    super.onAddStream(p0)
+                    //p0?.videoTracks?.get(0)?.addSink(remote_view)
                 }
             })
-            buttonCreateOffer.isEnabled = true
-            buttonSendOffer.isEnabled = true
         } catch (e: Exception) {
-            Toast.makeText(this@ViewNestCameraActivity, "Failed createPeerConnection", Toast.LENGTH_LONG).show()
-            Log.e(TAG, "Failed createPeerConnection", e)
+            Log.e(TAG, "createPeerConnection", e)
+            Toast.makeText(this, "createPeerConnection: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -172,8 +144,6 @@ class ViewNestCameraActivity : AppCompatActivity() {
             val constraints = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
-                mandatory.add(MediaConstraints.KeyValuePair("maxHeight", "480"))
-                mandatory.add(MediaConstraints.KeyValuePair("maxWidth", "640"))
             }
 
             it.createDataChannel("dataSendChannel", DataChannel.Init())
@@ -181,7 +151,7 @@ class ViewNestCameraActivity : AppCompatActivity() {
             it.createOffer(object: SdpObserver{
                 override fun onCreateSuccess(p0: SessionDescription?) {
                     Log.d(TAG, "createOffer::onCreateSuccess")
-                    sdpOffer = p0
+                    localSessionDescription = p0
                     it.setLocalDescription(object: SdpObserver{
                         override fun onCreateSuccess(p0: SessionDescription?) {
                             Log.d(TAG, "setLocalDescription::onCreateSuccess")
@@ -189,6 +159,9 @@ class ViewNestCameraActivity : AppCompatActivity() {
 
                         override fun onSetSuccess() {
                             Log.d(TAG, "setLocalDescription::onSetSuccess")
+                            runOnUiThread {
+                                buttonSendOffer.isEnabled = true
+                            }
                         }
 
                         override fun onCreateFailure(p0: String?) {
@@ -237,7 +210,7 @@ class ViewNestCameraActivity : AppCompatActivity() {
         return json
     }
 
-    @KtorExperimentalAPI
+
     private fun sendOffer(sdpOffer: String) {
         authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
             override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {

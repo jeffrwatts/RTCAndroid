@@ -18,14 +18,13 @@ class ServeCameraActivity : AppCompatActivity() {
         private const val TAG = "ServeCameraActivity"
         private const val CAMERA_AUDIO_PERMISSION_REQUEST_CODE = 1
         private const val LOCAL_TRACK_ID = "local_track"
-        private const val LOCAL_STREAM_ID = "local_track"
     }
 
-    private val rootEglBase: EglBase = EglBase.create()
     private lateinit var buttonStartCapture: Button
     private lateinit var buttonEndCapture: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
+    private val rootEglBase: EglBase = EglBase.create()
     private var peerConnectionFactory: PeerConnectionFactory? = null
     private var peerConnection: PeerConnection? = null
     private var videoCapturer: VideoCapturer? = null
@@ -37,6 +36,14 @@ class ServeCameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_serve_camera)
 
+        // Native WebRTC library relies on SurfaceViewRenderer view to output the video data.
+        // It’s a SurfaceView that is setup to work will the callbacks of other WebRTC functionalities.
+        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
+        surfaceViewRenderer.run {
+            setMirror(true)
+            setEnableHardwareScaler(true)
+            init(rootEglBase.eglBaseContext, null)
+        }
         buttonStartCapture = findViewById<Button>(R.id.buttonStartCapture)
         buttonStartCapture.isEnabled = false
         buttonStartCapture.setOnClickListener {
@@ -49,14 +56,35 @@ class ServeCameraActivity : AppCompatActivity() {
             signalingChannel?.destroy()
         }
 
-        // Native WebRTC library relies on SurfaceViewRenderer view to output the video data.
-        // It’s a SurfaceView that is setup to work will the callbacks of other WebRTC functionalities.
-        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
-        surfaceViewRenderer.run {
-            setMirror(true)
-            setEnableHardwareScaler(true)
-            init(rootEglBase.eglBaseContext, null)
+        createPeerConnectionFactory()
+        peerConnectionFactory?.let {
+            createPeerConnection(it)
+            peerConnection?.let {
+                buttonStartCapture.isEnabled = true
+            }
         }
+
+        signalingChannel = SignalingChannel("session1", object: SignalingClientListener{
+            override fun onConnectionEstablished() {
+                Log.d(TAG, "onConnectionEstablished")
+            }
+
+            override fun onOfferReceived(description: SessionDescription) {
+                Log.d(TAG, "onOfferReceived")
+            }
+
+            override fun onAnswerReceived(description: SessionDescription) {
+                Log.d(TAG, "onAnswerReceived")
+            }
+
+            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
+                Log.d(TAG, "onIceCandidateReceived")
+            }
+
+            override fun onCallEnded() {
+                Log.d(TAG, "onCallEnded")
+            }
+        })
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)!= PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), CAMERA_AUDIO_PERMISSION_REQUEST_CODE)
@@ -104,17 +132,9 @@ class ServeCameraActivity : AppCompatActivity() {
                     //p0?.videoTracks?.get(0)?.addSink(remote_view)
                 }
             })
-            buttonStartCapture.isEnabled = true
         } catch (e: Exception) {
             Log.e(TAG, "createPeerConnection", e)
             Toast.makeText(this, "createPeerConnection: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun onCameraPermissionGranted() {
-        createPeerConnectionFactory()
-        peerConnectionFactory?.let {
-            createPeerConnection(it)
         }
     }
 
@@ -126,7 +146,6 @@ class ServeCameraActivity : AppCompatActivity() {
                 createCapturer(it, null)
             } ?: throw IllegalStateException()
         }
-
 
     private fun startCapture () {
         // Get the camera and then create a VideoSource and VideoTrack from the PeerConnectionFactory.
@@ -146,29 +165,11 @@ class ServeCameraActivity : AppCompatActivity() {
         //val localStream = peerConnectionFactory?.createLocalMediaStream(LOCAL_STREAM_ID)
         //localStream?.addTrack(localVideoTrack)
         //peerConnection?.addStream(localStream)
-        signalingChannel = SignalingChannel(object: SignalingClientListener{
-            override fun onConnectionEstablished() {
-                Log.d(TAG, "onConnectionEstablished")
-            }
-
-            override fun onOfferReceived(description: SessionDescription) {
-                Log.d(TAG, "onOfferReceived")
-            }
-
-            override fun onAnswerReceived(description: SessionDescription) {
-                Log.d(TAG, "onAnswerReceived")
-            }
-
-            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
-                Log.d(TAG, "onIceCandidateReceived")
-            }
-
-            override fun onCallEnded() {
-                Log.d(TAG, "onCallEnded")
-            }
-        })
         buttonEndCapture.isEnabled = true
         buttonStartCapture.isEnabled = false
+    }
+
+    private fun onCameraPermissionGranted() {
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -176,6 +177,8 @@ class ServeCameraActivity : AppCompatActivity() {
         if (requestCode == CAMERA_AUDIO_PERMISSION_REQUEST_CODE && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
             onCameraPermissionGranted()
         } else {
+            buttonEndCapture.isEnabled = false
+            buttonStartCapture.isEnabled = false
             Toast.makeText(this, "Camera Permission Denied", Toast.LENGTH_LONG).show()
         }
     }}
