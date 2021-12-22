@@ -119,6 +119,12 @@ class ViewCameraActivity : AppCompatActivity() {
                 }
             }
         }
+
+        val buttonClose = findViewById<Button>(R.id.buttonClose)
+        buttonClose.setOnClickListener {
+            rtcClient.close()
+            finish()
+        }
     }
 
     private fun buildGenerateWbRtcCommand (sdpOffer: String): String {
@@ -129,6 +135,7 @@ class ViewCameraActivity : AppCompatActivity() {
         val json = jsonCommand.toString()
         return json
     }
+
     private fun sendOffer(sdpOffer: String) {
         authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
             override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {

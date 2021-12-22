@@ -33,12 +33,16 @@ class ServeCameraActivity : AppCompatActivity() {
         buttonStartCapture = findViewById<Button>(R.id.buttonStartCapture)
         buttonStartCapture.isEnabled = false
         buttonStartCapture.setOnClickListener {
-            rtcClient.startLocalVideoCapture(surfaceViewRenderer)
+            val captureStarted = rtcClient.startLocalVideoCapture(surfaceViewRenderer)
+            buttonEndCapture.isEnabled = captureStarted
+            buttonStartCapture.isEnabled = !captureStarted
         }
 
         buttonEndCapture = findViewById<Button>(R.id.buttonEndCapture)
         buttonEndCapture.isEnabled = false
         buttonEndCapture.setOnClickListener {
+            rtcClient.close()
+            finish()
         }
 
         surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)

@@ -5,7 +5,7 @@ import android.util.Log
 import org.webrtc.*
 import java.lang.Exception
 
-class RTCClient (context: Context) {
+class RTCClient (private val context: Context) {
     companion object {
         const val TAG = "RTCClient"
         private const val LOCAL_TRACK_ID = "local_track"
@@ -15,6 +15,7 @@ class RTCClient (context: Context) {
 
     private var peerConnection: PeerConnection? = null
     private var peerConnectionFactory: PeerConnectionFactory
+    private var videoCapturer: VideoCapturer? = null
 
     private fun getVideoCapturer(context: Context) =
         Camera2Enumerator(context).run {
@@ -24,7 +25,6 @@ class RTCClient (context: Context) {
                 createCapturer(it, null)
             } ?: throw IllegalStateException()
         }
-    private val videoCapturer by lazy { getVideoCapturer(context) }
 
     private fun buildPeerConnectionFactory(context: Context): PeerConnectionFactory {
         val options = PeerConnectionFactory.InitializationOptions.builder(context)
@@ -65,25 +65,32 @@ class RTCClient (context: Context) {
         init(rootEglBase.eglBaseContext, null)
     }
 
-    fun startLocalVideoCapture(localVideoOutput: SurfaceViewRenderer) {
-        peerConnection?.let {
-            // Create a Video Source
-            val localVideoSource = peerConnectionFactory.createVideoSource(false)
+    fun startLocalVideoCapture(localVideoOutput: SurfaceViewRenderer): Boolean {
+        var captureStarted = false
+        peerConnection?.let { peer->
+            videoCapturer = getVideoCapturer(context)
 
-            // Initialize and start the video capture.
-            val surfaceTextureHelper = SurfaceTextureHelper.create(Thread.currentThread().name, rootEglBase.eglBaseContext)
-            (videoCapturer as VideoCapturer).initialize(surfaceTextureHelper, localVideoOutput.context, localVideoSource.capturerObserver)
-            videoCapturer.startCapture(320, 240, 60)
+            videoCapturer?.let { capture->
+                // Create a VideoSource.
+                val localVideoSource = peerConnectionFactory.createVideoSource(false)
 
-            // Create a Video Track for the Video Source.
-            val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
-            localVideoTrack.addSink(localVideoOutput)
+                // Initialize and start the video capture.
+                val surfaceTextureHelper = SurfaceTextureHelper.create(Thread.currentThread().name, rootEglBase.eglBaseContext)
+                capture.initialize(surfaceTextureHelper, localVideoOutput.context, localVideoSource.capturerObserver)
+                capture.startCapture(320, 240, 60)
 
-            // Connect the Video Track to a Media Stream and add it to the PeerConnection.
-            val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
-            localStream.addTrack(localVideoTrack)
-            it.addStream(localStream)
+                // Create a Video Track for the Video Source.
+                val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
+                localVideoTrack.addSink(localVideoOutput)
+
+                // Connect the Video Track to a Media Stream and add it to the PeerConnection.
+                val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
+                localStream.addTrack(localVideoTrack)
+                peer.addStream(localStream)
+                captureStarted = true
+            }
         }
+        return captureStarted
     }
 
     fun createOffer(sdpObserver: SdpObserver) {
@@ -166,5 +173,10 @@ class RTCClient (context: Context) {
 
     fun addIceCandidate(iceCandidate: IceCandidate?) {
         peerConnection?.addIceCandidate(iceCandidate)
+    }
+
+    fun close () {
+        videoCapturer?.stopCapture()
+        peerConnection?.close()
     }
 }
