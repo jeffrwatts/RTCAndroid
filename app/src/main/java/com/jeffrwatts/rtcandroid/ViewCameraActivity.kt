@@ -5,13 +5,30 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Button
 import android.widget.Toast
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.request.*
+import io.ktor.client.response.*
+import io.ktor.http.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.io.readUTF8Line
+import kotlinx.coroutines.launch
+import net.openid.appauth.AuthState
+import net.openid.appauth.AuthorizationException
+import net.openid.appauth.AuthorizationService
+import org.json.JSONObject
 import org.webrtc.*
 import java.lang.Exception
+import java.lang.StringBuilder
 
 class ViewCameraActivity : AppCompatActivity() {
     companion object {
         const val TAG = "ViewCameraActivity"
+        const val extra_device_name = "device_name"
     }
+
+    private var device_name: String? = null
 
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
@@ -21,9 +38,18 @@ class ViewCameraActivity : AppCompatActivity() {
     private lateinit var signalingChannel: SignalingChannel
     private var offer: SessionDescription? = null
 
+    private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
+
+    private lateinit var authService: AuthorizationService
+    private lateinit var authStateManager: AuthStateManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_view_camera)
+
+        device_name = intent.getStringExtra(extra_device_name)
+        authService = AuthorizationService(this)
+        authStateManager = AuthStateManager(applicationContext)
 
         rtcClient = RTCClient(applicationContext)
 
@@ -31,7 +57,9 @@ class ViewCameraActivity : AppCompatActivity() {
             override fun onIceCandidate(p0: IceCandidate?) {
                 super.onIceCandidate(p0)
                 p0?.let {
-                    signalingChannel.sendIceCandidate("camera", it)
+                    if (!isNestDevice()) {
+                        signalingChannel.sendIceCandidate("camera", it)
+                    }
                 }
                 rtcClient.addIceCandidate(p0)
             }
@@ -84,8 +112,56 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer.isEnabled = false
         buttonSendOffer.setOnClickListener {
             offer?.let {
-                signalingChannel.sendSessionDescription("camera", it)
+                if (!isNestDevice()) {
+                    signalingChannel.sendSessionDescription("camera", it)
+                } else {
+                    sendOffer(it.description)
+                }
             }
         }
+    }
+
+    private fun buildGenerateWbRtcCommand (sdpOffer: String): String {
+        val jsonCommand = JSONObject("{ \"command\" : \"sdm.devices.commands.CameraLiveStream.GenerateWebRtcStream\"}")
+        val jsonSdpOffer = JSONObject()
+        jsonSdpOffer.put("sdpOffer", sdpOffer)
+        jsonCommand.put("params", jsonSdpOffer)
+        val json = jsonCommand.toString()
+        return json
+    }
+    private fun sendOffer(sdpOffer: String) {
+        authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
+            override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
+                accessToken?.let {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        val client = HttpClient(CIO)
+                        val uri = String.format("%s/%s/:executeCommand", Constants.sdm_endpoint, device_name)
+                        val response: HttpResponse = client.request (uri){
+                            // Configure request parameters exposed by HttpRequestBuilder
+                            method = HttpMethod.Post
+                            headers {
+                                append(HttpHeaders.Authorization, "Bearer $accessToken")
+                            }
+                            val command = buildGenerateWbRtcCommand(sdpOffer)
+                            body = command
+                        }
+
+                        //val responseBody = response.receive<String>()
+                        if (response.status == HttpStatusCode.OK) {
+                            Log.d(TAG, "GenerateWbRtcCommand::Success")
+                        } else {
+                            val errorResponse = StringBuilder()
+                            var errorResponseLine = response.content.readUTF8Line()
+                            while (!errorResponseLine.isNullOrEmpty()) {
+                                errorResponse.append(errorResponseLine.toString())
+                                errorResponseLine = response.content.readUTF8Line()
+                            }
+                            val errorString = errorResponse.toString()
+                            Log.d(TAG, "GenerateWbRtcCommand: ${errorString}")
+                        }
+                    }
+                }
+            }
+        })
     }
 }
