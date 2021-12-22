@@ -107,6 +107,7 @@ class ViewNestCameraActivity : AppCompatActivity() {
             // Set up with DefaultVideoDecoder.
             peerConnectionFactory = PeerConnectionFactory.builder()
                 .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
+                .setVideoEncoderFactory(DefaultVideoEncoderFactory(rootEglBase.eglBaseContext, true, true))
                 .setOptions(PeerConnectionFactory.Options().apply {
                     disableEncryption = true
                     disableNetworkMonitor = true

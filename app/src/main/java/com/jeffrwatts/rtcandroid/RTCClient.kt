@@ -1,0 +1,170 @@
+package com.jeffrwatts.rtcandroid
+
+import android.content.Context
+import android.util.Log
+import org.webrtc.*
+import java.lang.Exception
+
+class RTCClient (context: Context) {
+    companion object {
+        const val TAG = "RTCClient"
+        private const val LOCAL_TRACK_ID = "local_track"
+        private const val LOCAL_STREAM_ID = "local_track"
+    }
+    private val rootEglBase: EglBase = EglBase.create()
+
+    private var peerConnection: PeerConnection? = null
+    private var peerConnectionFactory: PeerConnectionFactory
+
+    private fun getVideoCapturer(context: Context) =
+        Camera2Enumerator(context).run {
+            deviceNames.find {
+                isFrontFacing(it)
+            }?.let {
+                createCapturer(it, null)
+            } ?: throw IllegalStateException()
+        }
+    private val videoCapturer by lazy { getVideoCapturer(context) }
+
+    private fun buildPeerConnectionFactory(context: Context): PeerConnectionFactory {
+        val options = PeerConnectionFactory.InitializationOptions.builder(context)
+            .setEnableInternalTracer(true)
+            .setFieldTrials("WebRTC-H264HighProfile/Enabled/")
+            .createInitializationOptions()
+        PeerConnectionFactory.initialize(options)
+
+        return PeerConnectionFactory
+            .builder()
+            .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
+            .setVideoEncoderFactory(DefaultVideoEncoderFactory(rootEglBase.eglBaseContext, true, true))
+            .setOptions(PeerConnectionFactory.Options().apply {
+                disableEncryption = true
+                disableNetworkMonitor = true
+            })
+            .createPeerConnectionFactory()
+    }
+
+    init {
+        peerConnectionFactory = buildPeerConnectionFactory(context)
+    }
+
+    fun createPeerConnection(observer: PeerConnection.Observer) : Boolean {
+        val iceServer = listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
+        try {
+            peerConnection = peerConnectionFactory.createPeerConnection(iceServer, observer)
+        } catch (ex: Exception) {
+            Log.e(TAG, "Failed to create Peer Connection", ex)
+        }
+
+        return peerConnection != null
+    }
+
+    fun initSurfaceView(view: SurfaceViewRenderer) = view.run {
+        setMirror(true)
+        setEnableHardwareScaler(true)
+        init(rootEglBase.eglBaseContext, null)
+    }
+
+    fun startLocalVideoCapture(localVideoOutput: SurfaceViewRenderer) {
+        peerConnection?.let {
+            // Create a Video Source
+            val localVideoSource = peerConnectionFactory.createVideoSource(false)
+
+            // Initialize and start the video capture.
+            val surfaceTextureHelper = SurfaceTextureHelper.create(Thread.currentThread().name, rootEglBase.eglBaseContext)
+            (videoCapturer as VideoCapturer).initialize(surfaceTextureHelper, localVideoOutput.context, localVideoSource.capturerObserver)
+            videoCapturer.startCapture(320, 240, 60)
+
+            // Create a Video Track for the Video Source.
+            val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
+            localVideoTrack.addSink(localVideoOutput)
+
+            // Connect the Video Track to a Media Stream and add it to the PeerConnection.
+            val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
+            localStream.addTrack(localVideoTrack)
+            it.addStream(localStream)
+        }
+    }
+
+    fun createOffer(sdpObserver: SdpObserver) {
+        peerConnection?.let {
+            val constraints = MediaConstraints().apply {
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+            }
+
+            it.createOffer(object : SdpObserver by sdpObserver {
+                override fun onCreateSuccess(desc: SessionDescription?) {
+                    it.setLocalDescription(object : SdpObserver {
+                        override fun onSetFailure(p0: String?) {
+                            Log.d(TAG, "setLocalDescrption: onSetFailure - ${p0}")
+                        }
+
+                        override fun onSetSuccess() {
+                            Log.d(TAG, "setLocalDescription: onSetSuccess")
+                        }
+
+                        override fun onCreateSuccess(p0: SessionDescription?) {
+                            Log.d(TAG, "setLocalDescription: onCreateSuccess")
+                        }
+
+                        override fun onCreateFailure(p0: String?) {
+                            Log.d(TAG, "setLocationDescription: onCreateFailure - ${p0}")
+                        }
+                    }, desc)
+                    sdpObserver.onCreateSuccess(desc)
+                }
+            }, constraints)
+        }
+    }
+
+    fun createAnswer(sdpObserver: SdpObserver) {
+        peerConnection?.let {
+            val constraints = MediaConstraints().apply {
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+            }
+
+            it.createAnswer(object : SdpObserver by sdpObserver {
+                override fun onCreateSuccess(p0: SessionDescription?) {
+                    it.setLocalDescription(object : SdpObserver {
+                        override fun onSetFailure(p0: String?) {
+                        }
+
+                        override fun onSetSuccess() {
+                        }
+
+                        override fun onCreateSuccess(p0: SessionDescription?) {
+                        }
+
+                        override fun onCreateFailure(p0: String?) {
+                        }
+                    }, p0)
+                    sdpObserver.onCreateSuccess(p0)
+                }
+            }, constraints)
+        }
+    }
+
+    fun onRemoteSessionReceived(sessionDescription: SessionDescription) {
+        peerConnection?.setRemoteDescription(object : SdpObserver {
+            override fun onSetFailure(p0: String?) {
+                Log.d(TAG, "setRemoteDescription: onSetFailure - ${p0}")
+            }
+
+            override fun onSetSuccess() {
+                Log.d(TAG, "setRemoteDescription: onSetSuccess")
+            }
+
+            override fun onCreateSuccess(p0: SessionDescription?) {
+                Log.d(TAG, "setRemoteDescription: onSetSuccess")
+            }
+
+            override fun onCreateFailure(p0: String?) {
+                Log.d(TAG, "setRemoteDescription: onCreateSuccess - ${p0}")
+            }
+        }, sessionDescription)
+    }
+
+    fun addIceCandidate(iceCandidate: IceCandidate?) {
+        peerConnection?.addIceCandidate(iceCandidate)
+    }
+}
