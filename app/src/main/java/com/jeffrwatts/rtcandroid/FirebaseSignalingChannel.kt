@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
-class SignalingChannel (private val role: String, private val listener: SignalingClientListener)
+class FirebaseSignalingChannel (private val role: String, private val listener: SignalingClientListener)
     : CoroutineScope {
 
      companion object {

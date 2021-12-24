@@ -13,7 +13,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.io.readUTF8Line
 import kotlinx.coroutines.launch
-import kotlinx.io.ByteBuffer
 import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationService
@@ -35,7 +34,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
     private lateinit var rtcClient: RTCClient
-    private lateinit var signalingChannel: SignalingChannel
+    private lateinit var firebaseSignalingChannel: FirebaseSignalingChannel
     private var offer: SessionDescription? = null
 
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
@@ -58,7 +57,7 @@ class ViewCameraActivity : AppCompatActivity() {
                 super.onIceCandidate(p0)
                 p0?.let {
                     if (!isNestDevice()) {
-                        signalingChannel.sendIceCandidate("camera", it)
+                        firebaseSignalingChannel.sendIceCandidate("camera", it)
                     }
                 }
                 rtcClient.addIceCandidate(p0)
@@ -70,7 +69,7 @@ class ViewCameraActivity : AppCompatActivity() {
             }
         })
 
-        signalingChannel = SignalingChannel("viewer", object: SignalingClientListener{
+        firebaseSignalingChannel = FirebaseSignalingChannel("viewer", object: SignalingClientListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "SignalingClient:onConnectionEstablished")
             }
@@ -113,7 +112,7 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer.setOnClickListener {
             offer?.let {
                 if (!isNestDevice()) {
-                    signalingChannel.sendSessionDescription("camera", it)
+                    firebaseSignalingChannel.sendSessionDescription("camera", it)
                 } else {
                     sendOffer(it.description)
                 }
