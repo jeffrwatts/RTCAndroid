@@ -16,6 +16,7 @@ class RTCClient (private val context: Context) {
     private var peerConnection: PeerConnection? = null
     private var peerConnectionFactory: PeerConnectionFactory
     private var videoCapturer: VideoCapturer? = null
+    private var dataChannel: DataChannel? = null
 
     private fun getVideoCapturer(context: Context) =
         Camera2Enumerator(context).run {
@@ -37,10 +38,10 @@ class RTCClient (private val context: Context) {
             .builder()
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(rootEglBase.eglBaseContext, true, true))
-            .setOptions(PeerConnectionFactory.Options().apply {
-                disableEncryption = true
-                disableNetworkMonitor = true
-            })
+            //.setOptions(PeerConnectionFactory.Options().apply {
+            //    disableEncryption = true
+            //    disableNetworkMonitor = true
+            //} )
             .createPeerConnectionFactory()
     }
 
@@ -97,7 +98,10 @@ class RTCClient (private val context: Context) {
         peerConnection?.let {
             val constraints = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             }
+
+            dataChannel = it.createDataChannel("sendDataChannel", DataChannel.Init())
 
             it.createOffer(object : SdpObserver by sdpObserver {
                 override fun onCreateSuccess(desc: SessionDescription?) {
@@ -128,7 +132,10 @@ class RTCClient (private val context: Context) {
         peerConnection?.let {
             val constraints = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
+                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             }
+
+            it.createDataChannel("sendDataChannel", DataChannel.Init())
 
             it.createAnswer(object : SdpObserver by sdpObserver {
                 override fun onCreateSuccess(p0: SessionDescription?) {
@@ -175,7 +182,21 @@ class RTCClient (private val context: Context) {
         peerConnection?.addIceCandidate(iceCandidate)
     }
 
+    fun sendData(buffer: DataChannel.Buffer): Boolean {
+        var sentData = false
+        dataChannel?.let {
+            sentData = it.send(buffer)
+        }
+        return sentData
+    }
+
+    fun registerDataChannelObserver(dataChannelObserver: DataChannel.Observer) {
+        dataChannel?.registerObserver(dataChannelObserver)
+    }
+
     fun close () {
+        dataChannel?.unregisterObserver()
+        dataChannel?.close()
         videoCapturer?.stopCapture()
         peerConnection?.close()
     }

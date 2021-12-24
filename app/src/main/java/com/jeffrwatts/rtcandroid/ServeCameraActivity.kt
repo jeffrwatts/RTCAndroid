@@ -45,6 +45,11 @@ class ServeCameraActivity : AppCompatActivity() {
             finish()
         }
 
+        val buttonSendData = findViewById<Button>(R.id.buttonSendData)
+        buttonSendData.setOnClickListener {
+            rtcClient.sendData(DataChannel.Buffer(java.nio.ByteBuffer.wrap("message".toByteArray()), false))
+        }
+
         surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)!= PackageManager.PERMISSION_GRANTED) {
@@ -87,6 +92,7 @@ class ServeCameraActivity : AppCompatActivity() {
                 rtcClient.createAnswer(object : AppSdpObserver() {
                     override fun onCreateSuccess(p0: SessionDescription?) {
                         super.onCreateSuccess(p0)
+                        registerDataChannelObserver()
                         p0?.let {
                             signalingChannel.sendSessionDescription("viewer", it)
                         }
@@ -102,6 +108,24 @@ class ServeCameraActivity : AppCompatActivity() {
             override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
                 rtcClient.addIceCandidate(iceCandidate)
             }
+        })
+    }
+
+    private fun registerDataChannelObserver() {
+        rtcClient.registerDataChannelObserver(object: DataChannel.Observer {
+            override fun onBufferedAmountChange(p0: Long) {
+                Log.d(ViewCameraActivity.TAG, "onBufferedAmountChange ${p0}")
+            }
+
+            override fun onStateChange() {
+                Log.d(ViewCameraActivity.TAG, "onStateChange")
+            }
+
+            override fun onMessage(p0: DataChannel.Buffer?) {
+                val message = p0?.data.toString()
+                Log.d(ViewCameraActivity.TAG, "onMessage")
+            }
+
         })
     }
 

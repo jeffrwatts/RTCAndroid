@@ -4,7 +4,6 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
-import android.widget.Toast
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
@@ -14,12 +13,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.io.readUTF8Line
 import kotlinx.coroutines.launch
+import kotlinx.io.ByteBuffer
 import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationService
 import org.json.JSONObject
 import org.webrtc.*
-import java.lang.Exception
 import java.lang.StringBuilder
 
 class ViewCameraActivity : AppCompatActivity() {
@@ -32,6 +31,7 @@ class ViewCameraActivity : AppCompatActivity() {
 
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
+    private lateinit var buttonSendData: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
     private lateinit var rtcClient: RTCClient
@@ -99,10 +99,10 @@ class ViewCameraActivity : AppCompatActivity() {
                 override fun onCreateSuccess(p0: SessionDescription?) {
                     super.onCreateSuccess(p0)
                     offer = p0
-                    p0?.let {
-                        runOnUiThread {
-                            buttonSendOffer.isEnabled = true
-                        }
+                    registerDataChannelObserver()
+                    runOnUiThread {
+                        buttonSendOffer.isEnabled = true
+                        buttonSendData.isEnabled = true
                     }
                 }
             })
@@ -118,6 +118,12 @@ class ViewCameraActivity : AppCompatActivity() {
                     sendOffer(it.description)
                 }
             }
+        }
+
+        buttonSendData = findViewById<Button>(R.id.buttonSendData)
+        buttonSendData.isEnabled = false
+        buttonSendData.setOnClickListener {
+            rtcClient.sendData(DataChannel.Buffer(java.nio.ByteBuffer.wrap("message".toByteArray()), false))
         }
 
         val buttonClose = findViewById<Button>(R.id.buttonClose)
@@ -168,6 +174,23 @@ class ViewCameraActivity : AppCompatActivity() {
                         }
                     }
                 }
+            }
+        })
+    }
+
+    private fun registerDataChannelObserver() {
+        rtcClient.registerDataChannelObserver(object: DataChannel.Observer {
+            override fun onBufferedAmountChange(p0: Long) {
+                Log.d(TAG, "onBufferedAmountChange ${p0}")
+            }
+
+            override fun onStateChange() {
+                Log.d(TAG, "onStateChange")
+            }
+
+            override fun onMessage(p0: DataChannel.Buffer?) {
+                val message = p0?.data.toString()
+                Log.d(TAG, "onMessage")
             }
         })
     }
