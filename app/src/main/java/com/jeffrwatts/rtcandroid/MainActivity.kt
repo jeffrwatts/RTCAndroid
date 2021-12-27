@@ -35,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authStateManager: AuthStateManager
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private var devices: List<Device> = emptyList()
+    private var useFirebase = true
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
         buttonServeCamera.setOnClickListener {
             val intent = Intent(this, ServeCameraActivity::class.java)
+            intent.putExtra(Constants.extra_use_firebase, useFirebase)
             startActivity(intent)
         }
 
@@ -66,6 +68,13 @@ class MainActivity : AppCompatActivity() {
         buttonViewCamera.setOnClickListener {
             val intent = Intent(this, ViewCameraActivity::class.java)
             startActivity(intent)
+        }
+
+        val buttonSignaling = findViewById<Button>(R.id.buttonSignalingClient)
+        buttonSignaling.text = if (useFirebase) "Signaling: Firebase" else "Signaling: WebSocket"
+        buttonSignaling.setOnClickListener {
+            useFirebase = !useFirebase
+            buttonSignaling.text = if (useFirebase) "Signaling: Firebase" else "Signaling: WebSocket"
         }
 
         buttonAuthenticate = findViewById<Button>(R.id.buttonAuthenticate)
@@ -137,7 +146,7 @@ class MainActivity : AppCompatActivity() {
             buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
             buttonDevice0.setOnClickListener {
                 val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[0].name)
+                intent.putExtra(Constants.extra_device_name, devices[0].name)
                 startActivity(intent)
             }
 
@@ -145,7 +154,7 @@ class MainActivity : AppCompatActivity() {
             buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
             buttonDevice1.setOnClickListener {
                 val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[1].name)
+                intent.putExtra(Constants.extra_device_name, devices[1].name)
                 startActivity(intent)
             }
 
@@ -153,7 +162,7 @@ class MainActivity : AppCompatActivity() {
             buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
             buttonDevice2.setOnClickListener {
                 val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[2].name)
+                intent.putExtra(Constants.extra_device_name, devices[2].name)
                 startActivity(intent)
             }
 
@@ -161,7 +170,7 @@ class MainActivity : AppCompatActivity() {
             buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
             buttonDevice3.setOnClickListener {
                 val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(ViewCameraActivity.extra_device_name, devices[3].name)
+                intent.putExtra(Constants.extra_device_name, devices[3].name)
                 startActivity(intent)
             }
         } else {

@@ -9,5 +9,8 @@ class Constants {
 
         const val sdm_endpoint = "https://smartdevicemanagement.googleapis.com/v1"
         const val sdm_projectid = "188154b5-edbd-4c2f-bc71-4b92c2226ab9"
+
+        const val extra_device_name = "device_name"
+        const val extra_use_firebase = "use_firebase"
     }
 }

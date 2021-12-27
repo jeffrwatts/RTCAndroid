@@ -27,10 +27,10 @@ import java.lang.StringBuilder
 class ViewCameraActivity : AppCompatActivity() {
     companion object {
         const val TAG = "ViewCameraActivity"
-        const val extra_device_name = "device_name"
     }
 
     private var device_name: String? = null
+    private var useFirebase = true
 
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
@@ -50,7 +50,9 @@ class ViewCameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_view_camera)
 
-        device_name = intent.getStringExtra(extra_device_name)
+        device_name = intent.getStringExtra(Constants.extra_device_name)
+        useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
+
         authService = AuthorizationService(this)
         authStateManager = AuthStateManager(applicationContext)
 
@@ -73,7 +75,7 @@ class ViewCameraActivity : AppCompatActivity() {
             }
         })
 
-        signalingChannel = FirebaseSignalingChannel()
+        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
         signalingChannel.connect("viewer", object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "SignalingClient:onConnectionEstablished")

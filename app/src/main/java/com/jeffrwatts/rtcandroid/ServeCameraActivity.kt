@@ -21,6 +21,8 @@ class ServeCameraActivity : AppCompatActivity() {
         private const val CAMERA_AUDIO_PERMISSION_REQUEST_CODE = 1
     }
 
+    private var useFirebase = true
+
     private lateinit var buttonStartCapture: Button
     private lateinit var buttonEndCapture: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
@@ -31,6 +33,8 @@ class ServeCameraActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_serve_camera)
+
+        useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
 
         buttonStartCapture = findViewById<Button>(R.id.buttonStartCapture)
         buttonStartCapture.isEnabled = false
@@ -82,7 +86,7 @@ class ServeCameraActivity : AppCompatActivity() {
         buttonStartCapture.isEnabled = created
 
         rtcClient.initSurfaceView(surfaceViewRenderer)
-        signalingChannel = FirebaseSignalingChannel()
+        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
         signalingChannel.connect("camera", object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "SignalingClient:onConnectionEstablished")
