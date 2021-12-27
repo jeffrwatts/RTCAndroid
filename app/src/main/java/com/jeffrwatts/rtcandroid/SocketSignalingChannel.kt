@@ -10,12 +10,12 @@ class SocketSignalingChannel : SignalingChannel {
 
     override fun sendSessionDescription(
         sendToRole: String,
-        localSessionDescription: SessionDescription
+        localSessionDescription: SessionDescription?
     ) {
         TODO("Not yet implemented")
     }
 
-    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate) {
+    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate?) {
         TODO("Not yet implemented")
     }
 

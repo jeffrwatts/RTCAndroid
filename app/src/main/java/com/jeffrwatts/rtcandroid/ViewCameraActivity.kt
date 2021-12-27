@@ -34,7 +34,6 @@ class ViewCameraActivity : AppCompatActivity() {
 
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
-    private lateinit var buttonSendData: Button
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
     private lateinit var rtcClient: RTCClient
@@ -105,11 +104,7 @@ class ViewCameraActivity : AppCompatActivity() {
                 override fun onCreateSuccess(p0: SessionDescription?) {
                     super.onCreateSuccess(p0)
                     offer = p0
-                    registerDataChannelObserver()
-                    runOnUiThread {
-                        buttonSendOffer.isEnabled = true
-                        buttonSendData.isEnabled = true
-                    }
+                    runOnUiThread { buttonSendOffer.isEnabled = true }
                 }
             })
         }
@@ -124,12 +119,6 @@ class ViewCameraActivity : AppCompatActivity() {
                     sendOffer(it.description)
                 }
             }
-        }
-
-        buttonSendData = findViewById<Button>(R.id.buttonSendData)
-        buttonSendData.isEnabled = false
-        buttonSendData.setOnClickListener {
-            rtcClient.sendData(DataChannel.Buffer(java.nio.ByteBuffer.wrap("message".toByteArray()), false))
         }
 
         val buttonClose = findViewById<Button>(R.id.buttonClose)

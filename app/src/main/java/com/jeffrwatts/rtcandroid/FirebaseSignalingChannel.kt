@@ -83,24 +83,28 @@ class FirebaseSignalingChannel ()
         connect()
     }
 
-    override fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription) {
-        db.collection("sessions")
-            .document(sendToRole)
-            .set(localSessionDescription)
+    override fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription?) {
+        localSessionDescription?.let {
+            db.collection("sessions")
+                .document(sendToRole)
+                .set(it)
+        }
     }
 
-    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate) {
-        val candidateConstant = hashMapOf(
-            "serverUrl" to iceCandidate.serverUrl,
-            "sdpMid" to iceCandidate.sdpMid,
-            "sdpMLineIndex" to iceCandidate.sdpMLineIndex,
-            "sdpCandidate" to iceCandidate.sdp
-        )
+    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate?) {
+        iceCandidate?.let {
+            val candidateConstant = hashMapOf(
+                "serverUrl" to iceCandidate.serverUrl,
+                "sdpMid" to iceCandidate.sdpMid,
+                "sdpMLineIndex" to iceCandidate.sdpMLineIndex,
+                "sdpCandidate" to iceCandidate.sdp
+            )
 
-        db.collection("sessions")
-            .document(sendToRole).collection("candidates")
-            .document()
-            .set(candidateConstant as Map<String, Any>)
+            db.collection("sessions")
+                .document(sendToRole).collection("candidates")
+                .document()
+                .set(candidateConstant as Map<String, Any>)
+        }
     }
 
     override fun close() {

@@ -51,11 +51,6 @@ class ServeCameraActivity : AppCompatActivity() {
             finish()
         }
 
-        val buttonSendData = findViewById<Button>(R.id.buttonSendData)
-        buttonSendData.setOnClickListener {
-            rtcClient.sendData(DataChannel.Buffer(java.nio.ByteBuffer.wrap("message".toByteArray()), false))
-        }
-
         surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)!= PackageManager.PERMISSION_GRANTED) {
@@ -71,9 +66,7 @@ class ServeCameraActivity : AppCompatActivity() {
         val created = rtcClient.createPeerConnection(object: PeerConnectionObserver(){
             override fun onIceCandidate(p0: IceCandidate?) {
                 super.onIceCandidate(p0)
-                p0?.let {
-                    signalingChannel.sendIceCandidate("viewer", it)
-                }
+                signalingChannel.sendIceCandidate("viewer", p0)
                 rtcClient.addIceCandidate(p0)
             }
 
@@ -98,12 +91,8 @@ class ServeCameraActivity : AppCompatActivity() {
                 rtcClient.createAnswer(object : AppSdpObserver() {
                     override fun onCreateSuccess(p0: SessionDescription?) {
                         super.onCreateSuccess(p0)
-                        registerDataChannelObserver()
-                        p0?.let {
-                            signalingChannel.sendSessionDescription("viewer", it)
-                        }
+                        signalingChannel.sendSessionDescription("viewer", p0)
                     }
-
                 })
             }
 
