@@ -4,6 +4,7 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
+import android.widget.Toast
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
@@ -20,6 +21,7 @@ import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationService
 import org.json.JSONObject
 import org.webrtc.*
+import java.lang.Exception
 import java.lang.StringBuilder
 
 @KtorExperimentalAPI
@@ -30,7 +32,6 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private var device_name: String? = null
-    private var useFirebase = true
 
     private lateinit var buttonCreateOffer: Button
     private lateinit var buttonSendOffer: Button
@@ -49,58 +50,13 @@ class ViewCameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_view_camera)
 
+        // Get Configuration
         device_name = intent.getStringExtra(Constants.extra_device_name)
-        useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
-
-        authService = AuthorizationService(this)
-        authStateManager = AuthStateManager(applicationContext)
-
-        rtcClient = RTCClient(applicationContext)
-
-        val created = rtcClient.createPeerConnection(object: PeerConnectionObserver(){
-            override fun onIceCandidate(p0: IceCandidate?) {
-                super.onIceCandidate(p0)
-                p0?.let {
-                    if (!isNestDevice()) {
-                        signalingChannel.sendIceCandidate("camera", it)
-                    }
-                }
-                rtcClient.addIceCandidate(p0)
-            }
-
-            override fun onAddStream(p0: MediaStream?) {
-                super.onAddStream(p0)
-                p0?.videoTracks?.get(0)?.addSink(surfaceViewRenderer)
-            }
-        })
-
-        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
-        signalingChannel.connect("viewer", object: SignalingChannelListener{
-            override fun onConnectionEstablished() {
-                Log.d(TAG, "SignalingClient:onConnectionEstablished")
-            }
-
-            override fun onOfferReceived(description: SessionDescription) {
-                // Should not happen in viewer context.
-                Log.d(TAG, "onOfferReceived")
-            }
-
-            override fun onAnswerReceived(description: SessionDescription) {
-                rtcClient.onRemoteSessionReceived(description)
-            }
-
-            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
-                rtcClient.addIceCandidate(iceCandidate)
-            }
-        })
-
-        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
-        rtcClient.initSurfaceView(surfaceViewRenderer)
 
         buttonCreateOffer = findViewById<Button>(R.id.buttonCreateOffer)
-        buttonCreateOffer.isEnabled = created
+        buttonCreateOffer.isEnabled = false
         buttonCreateOffer.setOnClickListener {
-            rtcClient.createOffer(object: AppSdpObserver(){
+            rtcClient.createOffer(object : AppSdpObserver() {
                 override fun onCreateSuccess(p0: SessionDescription?) {
                     super.onCreateSuccess(p0)
                     offer = p0
@@ -126,6 +82,70 @@ class ViewCameraActivity : AppCompatActivity() {
             rtcClient.close()
             finish()
         }
+
+        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
+
+        // Instantiate auth service in case this is a Nest Camera.
+        authService = AuthorizationService(this)
+        authStateManager = AuthStateManager(applicationContext)
+
+        // Create RTC Peer Connection.
+        createRTCPeerConnection()
+
+        // Instantiate the signaling channel.
+        val useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
+        createSignalingChannel(useFirebase)
+    }
+
+    private fun createRTCPeerConnection() {
+        rtcClient = RTCClient(applicationContext)
+
+        rtcClient.createPeerConnection(object: PeerConnectionObserver(){
+            override fun onIceCandidate(p0: IceCandidate?) {
+                super.onIceCandidate(p0)
+                if (!isNestDevice()) {
+                    signalingChannel.sendIceCandidate("camera", p0)
+                }
+                rtcClient.addIceCandidate(p0)
+            }
+
+            override fun onAddStream(p0: MediaStream?) {
+                super.onAddStream(p0)
+                p0?.videoTracks?.get(0)?.addSink(surfaceViewRenderer)
+            }
+        })
+
+        // Initialize the surface view for RTC.
+        rtcClient.initSurfaceView(surfaceViewRenderer)
+    }
+
+    private fun createSignalingChannel(useFirebase: Boolean) {
+        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
+        signalingChannel.connect("viewer", object: SignalingChannelListener{
+            override fun onConnectionEstablished() {
+                // We've established the signaling channel, enable UI.
+                buttonCreateOffer.isEnabled = true
+            }
+
+            override fun onError(e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@ViewCameraActivity, e.localizedMessage, Toast.LENGTH_LONG).show()
+                }
+            }
+
+            override fun onOfferReceived(description: SessionDescription) {
+                // Should not happen in viewer context.
+                Log.d(TAG, "onOfferReceived")
+            }
+
+            override fun onAnswerReceived(description: SessionDescription) {
+                rtcClient.onRemoteSessionReceived(description)
+            }
+
+            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
+                rtcClient.addIceCandidate(iceCandidate)
+            }
+        })
     }
 
     private fun buildGenerateWbRtcCommand (sdpOffer: String): String {

@@ -67,6 +67,7 @@ class MainActivity : AppCompatActivity() {
         val buttonViewCamera = findViewById<Button>(R.id.buttonViewCamera)
         buttonViewCamera.setOnClickListener {
             val intent = Intent(this, ViewCameraActivity::class.java)
+            intent.putExtra(Constants.extra_use_firebase, useFirebase)
             startActivity(intent)
         }
 

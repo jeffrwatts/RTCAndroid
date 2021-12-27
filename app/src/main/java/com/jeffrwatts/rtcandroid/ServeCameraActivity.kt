@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import io.ktor.util.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.webrtc.*
+import java.lang.Exception
 
 @KtorExperimentalAPI
 @ExperimentalCoroutinesApi
@@ -76,13 +77,17 @@ class ServeCameraActivity : AppCompatActivity() {
             }
         })
 
-        buttonStartCapture.isEnabled = created
-
         rtcClient.initSurfaceView(surfaceViewRenderer)
         signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
         signalingChannel.connect("camera", object: SignalingChannelListener{
             override fun onConnectionEstablished() {
-                Log.d(TAG, "SignalingClient:onConnectionEstablished")
+                buttonStartCapture.isEnabled = true
+            }
+
+            override fun onError(e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@ServeCameraActivity, e.localizedMessage, Toast.LENGTH_LONG).show()
+                }
             }
 
             override fun onOfferReceived(description: SessionDescription) {
