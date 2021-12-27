@@ -19,6 +19,7 @@ import io.ktor.util.*
 import kotlinx.coroutines.*
 import net.openid.appauth.*
 
+@ExperimentalCoroutinesApi
 @KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
     // If receiving an empty device list, go to https://nestservices.google.com/partnerconnections and enable the devices.

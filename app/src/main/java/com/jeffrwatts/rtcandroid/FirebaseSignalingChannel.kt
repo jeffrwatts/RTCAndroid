@@ -11,28 +11,29 @@ import kotlinx.coroutines.launch
 import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
-class FirebaseSignalingChannel (private val role: String, private val listener: SignalingClientListener)
-    : CoroutineScope {
+class FirebaseSignalingChannel ()
+    : SignalingChannel,
+    CoroutineScope {
 
      companion object {
          const val TAG = "SignalingChannel"
      }
+
+
+    private val db = Firebase.firestore
     private val job = Job()
     override val coroutineContext = Dispatchers.IO + job
 
-    val db = Firebase.firestore
-
-    init {
-        connect()
-    }
+    private var role: String? = null
+    private var listener: SignalingChannelListener? = null
 
     private fun connect() = launch {
         db.enableNetwork().addOnSuccessListener {
-            listener.onConnectionEstablished()
+            listener?.onConnectionEstablished()
         }
 
         db.collection("sessions")
-            .document(role)
+            .document(role!!)
             .addSnapshotListener { snapshot, e ->
                 e?.let {
                     Log.e(TAG, "Snapshot Listener Exception", it)
@@ -45,16 +46,16 @@ class FirebaseSignalingChannel (private val role: String, private val listener: 
                                 val type = it.getOrDefault("type", "").toString()
                                 val description = it.getOrDefault("description", "").toString()
                                 if (type == "OFFER" && description.isNotEmpty()) {
-                                    listener.onOfferReceived(SessionDescription(SessionDescription.Type.OFFER,description))
+                                    listener?.onOfferReceived(SessionDescription(SessionDescription.Type.OFFER,description))
                                 } else if (type == "ANSWER" && description.isNotEmpty()) {
-                                    listener.onAnswerReceived(SessionDescription(SessionDescription.Type.ANSWER, description))
+                                    listener?.onAnswerReceived(SessionDescription(SessionDescription.Type.ANSWER, description))
                                 }
                             }
                         }
                     }
                 }
             }
-        db.collection("sessions").document(role)
+        db.collection("sessions").document(role!!)
             .collection("candidates")
             .addSnapshotListener { snapshot, e ->
                 e?.let {
@@ -66,7 +67,7 @@ class FirebaseSignalingChannel (private val role: String, private val listener: 
                         snap.documentChanges.forEach {
                             val data = it.document.data
                             if (it.type == DocumentChange.Type.ADDED) {
-                                listener.onIceCandidateReceived(IceCandidate(data["sdpMid"].toString(),
+                                listener?.onIceCandidateReceived(IceCandidate(data["sdpMid"].toString(),
                                     Math.toIntExact(data["sdpMLineIndex"] as Long),
                                     data["sdpCandidate"].toString()))
                             }
@@ -76,17 +77,19 @@ class FirebaseSignalingChannel (private val role: String, private val listener: 
             }
     }
 
-    fun destroy() {
-        job.complete()
+    override fun connect(role: String, listener: SignalingChannelListener) {
+        this.role = role
+        this.listener = listener
+        connect()
     }
 
-    fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription) {
+    override fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription) {
         db.collection("sessions")
             .document(sendToRole)
             .set(localSessionDescription)
     }
 
-    fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate) {
+    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate) {
         val candidateConstant = hashMapOf(
             "serverUrl" to iceCandidate.serverUrl,
             "sdpMid" to iceCandidate.sdpMid,
@@ -98,5 +101,9 @@ class FirebaseSignalingChannel (private val role: String, private val listener: 
             .document(sendToRole).collection("candidates")
             .document()
             .set(candidateConstant as Map<String, Any>)
+    }
+
+    override fun close() {
+        job.complete()
     }
 }

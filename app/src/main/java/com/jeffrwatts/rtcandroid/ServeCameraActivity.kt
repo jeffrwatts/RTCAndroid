@@ -9,8 +9,12 @@ import android.widget.Button
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import io.ktor.util.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.webrtc.*
 
+@KtorExperimentalAPI
+@ExperimentalCoroutinesApi
 class ServeCameraActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "ServeCameraActivity"
@@ -22,7 +26,7 @@ class ServeCameraActivity : AppCompatActivity() {
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
     private lateinit var rtcClient: RTCClient
-    private lateinit var firebaseSignalingChannel: FirebaseSignalingChannel
+    private lateinit var signalingChannel: SignalingChannel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +68,7 @@ class ServeCameraActivity : AppCompatActivity() {
             override fun onIceCandidate(p0: IceCandidate?) {
                 super.onIceCandidate(p0)
                 p0?.let {
-                    firebaseSignalingChannel.sendIceCandidate("viewer", it)
+                    signalingChannel.sendIceCandidate("viewer", it)
                 }
                 rtcClient.addIceCandidate(p0)
             }
@@ -78,8 +82,8 @@ class ServeCameraActivity : AppCompatActivity() {
         buttonStartCapture.isEnabled = created
 
         rtcClient.initSurfaceView(surfaceViewRenderer)
-
-        firebaseSignalingChannel = FirebaseSignalingChannel("camera", object: SignalingClientListener{
+        signalingChannel = FirebaseSignalingChannel()
+        signalingChannel.connect("camera", object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "SignalingClient:onConnectionEstablished")
             }
@@ -92,7 +96,7 @@ class ServeCameraActivity : AppCompatActivity() {
                         super.onCreateSuccess(p0)
                         registerDataChannelObserver()
                         p0?.let {
-                            firebaseSignalingChannel.sendSessionDescription("viewer", it)
+                            signalingChannel.sendSessionDescription("viewer", it)
                         }
                     }
 

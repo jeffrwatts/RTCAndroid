@@ -9,8 +9,10 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
 import io.ktor.client.response.*
 import io.ktor.http.*
+import io.ktor.util.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.io.readUTF8Line
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthState
@@ -20,6 +22,8 @@ import org.json.JSONObject
 import org.webrtc.*
 import java.lang.StringBuilder
 
+@KtorExperimentalAPI
+@ExperimentalCoroutinesApi
 class ViewCameraActivity : AppCompatActivity() {
     companion object {
         const val TAG = "ViewCameraActivity"
@@ -34,7 +38,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private lateinit var surfaceViewRenderer: SurfaceViewRenderer
 
     private lateinit var rtcClient: RTCClient
-    private lateinit var firebaseSignalingChannel: FirebaseSignalingChannel
+    private lateinit var signalingChannel: SignalingChannel
     private var offer: SessionDescription? = null
 
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
@@ -57,7 +61,7 @@ class ViewCameraActivity : AppCompatActivity() {
                 super.onIceCandidate(p0)
                 p0?.let {
                     if (!isNestDevice()) {
-                        firebaseSignalingChannel.sendIceCandidate("camera", it)
+                        signalingChannel.sendIceCandidate("camera", it)
                     }
                 }
                 rtcClient.addIceCandidate(p0)
@@ -69,7 +73,8 @@ class ViewCameraActivity : AppCompatActivity() {
             }
         })
 
-        firebaseSignalingChannel = FirebaseSignalingChannel("viewer", object: SignalingClientListener{
+        signalingChannel = FirebaseSignalingChannel()
+        signalingChannel.connect("viewer", object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 Log.d(TAG, "SignalingClient:onConnectionEstablished")
             }
@@ -112,7 +117,7 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer.setOnClickListener {
             offer?.let {
                 if (!isNestDevice()) {
-                    firebaseSignalingChannel.sendSessionDescription("camera", it)
+                    signalingChannel.sendSessionDescription("camera", it)
                 } else {
                     sendOffer(it.description)
                 }

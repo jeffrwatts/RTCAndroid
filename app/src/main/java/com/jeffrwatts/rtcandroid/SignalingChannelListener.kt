@@ -3,7 +3,7 @@ package com.jeffrwatts.rtcandroid
 import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
-interface SignalingClientListener {
+interface SignalingChannelListener {
     fun onConnectionEstablished()
     fun onOfferReceived(description: SessionDescription)
     fun onAnswerReceived(description: SessionDescription)

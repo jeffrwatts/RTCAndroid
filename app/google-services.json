@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "67560264180",
+    "project_id": "nest-camera-ad835",
+    "storage_bucket": "nest-camera-ad835.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:67560264180:android:64b1a2827a79c0903ca9a1",
+        "android_client_info": {
+          "package_name": "com.jeffrwatts.rtcandroid"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "67560264180-kq2e2fpddcu8j7cf7miccf9bjefnp0g5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.jeffrwatts.rtcandroid",
+            "certificate_hash": "13857bf6410f4c3bc6812ca3398cb2f227193afb"
+          }
+        },
+        {
+          "client_id": "67560264180-7cd7mkbkso93uhic7esq0s1l401qmluk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCe7ZVbQlwakaN07dWfTBZTMjkKrgzMPc8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "67560264180-7cd7mkbkso93uhic7esq0s1l401qmluk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

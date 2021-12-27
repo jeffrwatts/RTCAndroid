@@ -19,9 +19,6 @@
             android:name=".ViewCameraActivity"
             android:exported="false" />
         <activity
-            android:name=".ViewNestCameraActivity"
-            android:exported="false" />
-        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
