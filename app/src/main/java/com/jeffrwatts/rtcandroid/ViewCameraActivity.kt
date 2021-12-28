@@ -87,7 +87,6 @@ class ViewCameraActivity : AppCompatActivity() {
 
         // Instantiate auth service in case this is a Nest Camera.
         authService = AuthorizationService(this)
-        authStateManager = AuthStateManager(applicationContext)
 
         // Create RTC Peer Connection.
         createRTCPeerConnection()

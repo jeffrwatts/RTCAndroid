@@ -10,27 +10,20 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
-class AuthStateManager(private val context: Context) {
-    private val TAG = AuthStateManager::class.java
+object AuthStateManager {
+    private const val TAG = "AuthStateManager"
+    private const val STORE_NAME = "AuthState"
+    private const val KEY_STATE = "state"
 
-    companion object {
-        private val STORE_NAME = "AuthState"
-        private val KEY_STATE = "state"
-    }
+    private lateinit var prefs: SharedPreferences
+    private lateinit var prefsLock: ReentrantLock
+    private lateinit var currentAuthState: AtomicReference<AuthState>
 
-    private val INSTANCE = AtomicReference(WeakReference<AuthStateManager?>(null))
-    private var prefs: SharedPreferences = context.getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE)
-    private var prefsLock: ReentrantLock = ReentrantLock()
-    private var currentAuthState: AtomicReference<AuthState> = AtomicReference(null)
-
-
-    fun getInstance (context: Context): AuthStateManager {
-        var instance = INSTANCE.get().get()
-        if (instance == null) {
-            instance = AuthStateManager(context)
-            INSTANCE.set(WeakReference(instance))
-        }
-        return instance
+    // Called only from Application context.
+    fun initialize (context: Context) {
+        prefs = context.getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE)
+        prefsLock = ReentrantLock()
+        currentAuthState = AtomicReference(null)
     }
 
     @AnyThread

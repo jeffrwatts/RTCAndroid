@@ -23,16 +23,15 @@ import net.openid.appauth.*
 @KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
     // If receiving an empty device list, go to https://nestservices.google.com/partnerconnections and enable the devices.
-    private val TAG =MainActivity::javaClass.name
 
     companion object {
+        private val TAG = "MainActivity"
         private const val AUTH_REQUEST_CODE = 1
     }
 
     private lateinit var buttonGetDevices: Button
     private lateinit var buttonAuthenticate: Button
     private lateinit var authService: AuthorizationService
-    private lateinit var authStateManager: AuthStateManager
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private var devices: List<Device> = emptyList()
     private var useFirebase = true
@@ -43,7 +42,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         authService = AuthorizationService(this)
-        authStateManager = AuthStateManager(applicationContext)
 
         AuthorizationServiceConfiguration.fetchFromIssuer(
             Uri.parse(Constants.discovery_uri),
@@ -54,7 +52,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 authServiceConfig = serviceConfiguration
                 buttonAuthenticate.isEnabled = true
-                buttonGetDevices.isEnabled = authStateManager.getCurrent().isAuthorized
+                buttonGetDevices.isEnabled = AuthStateManager.getCurrent().isAuthorized
             })
 
         val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
@@ -90,7 +88,7 @@ class MainActivity : AppCompatActivity() {
             getDevices()
         }
 
-        UpdateDevices()
+        updateDevices()
     }
 
     private fun doAuthorization() {
@@ -105,7 +103,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getDevices() {
-        authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction {
+        AuthStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction {
             override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
                 accessToken?.let {
                     CoroutineScope(Dispatchers.IO).launch {
@@ -123,7 +121,7 @@ class MainActivity : AppCompatActivity() {
                             val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
                             devices = parsedDeviceResponse.devices
                             runOnUiThread {
-                                UpdateDevices()
+                                updateDevices()
                             }
                         } else {
                             runOnUiThread {
@@ -136,7 +134,7 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun UpdateDevices() {
+    private fun updateDevices() {
         val buttonDevice0 = findViewById<Button>(R.id.buttonDevice0)
         val buttonDevice1 = findViewById<Button>(R.id.buttonDevice1)
         val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
@@ -187,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == AUTH_REQUEST_CODE) {
             val auth_response = AuthorizationResponse.fromIntent(data!!)
             val ex = AuthorizationException.fromIntent(data)
-            authStateManager.updateAfterAuthorization(auth_response, ex)
+            AuthStateManager.updateAfterAuthorization(auth_response, ex)
 
             auth_response?.let {
                 authService.performTokenRequest(it.createTokenExchangeRequest(), object : AuthorizationService.TokenResponseCallback {
@@ -195,7 +193,7 @@ class MainActivity : AppCompatActivity() {
                         token_response: TokenResponse?,
                         ex: AuthorizationException?
                     ) {
-                        authStateManager.updateAfterTokenResponse(token_response, ex)
+                        AuthStateManager.updateAfterTokenResponse(token_response, ex)
 
                         token_response?.let {
                             buttonGetDevices.isEnabled = true
