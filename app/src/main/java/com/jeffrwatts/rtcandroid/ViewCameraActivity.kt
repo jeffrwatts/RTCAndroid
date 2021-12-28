@@ -124,7 +124,7 @@ class ViewCameraActivity : AppCompatActivity() {
         signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 // We've established the signaling channel, enable UI.
-                buttonCreateOffer.isEnabled = true
+                runOnUiThread { buttonCreateOffer.isEnabled = true }
             }
 
             override fun onError(e: Exception) {

@@ -81,7 +81,7 @@ class ServeCameraActivity : AppCompatActivity() {
         signalingChannel = if (useFirebase) FirebaseSignalingChannel("camera") else SocketSignalingChannel()
         signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
-                buttonStartCapture.isEnabled = true
+                runOnUiThread { buttonStartCapture.isEnabled = true }
             }
 
             override fun onError(e: Exception) {
