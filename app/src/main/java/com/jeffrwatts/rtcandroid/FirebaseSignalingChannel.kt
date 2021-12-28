@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import org.webrtc.IceCandidate
 import org.webrtc.SessionDescription
 
-class FirebaseSignalingChannel ()
+class FirebaseSignalingChannel (private val role: String)
     : SignalingChannel,
     CoroutineScope {
 
@@ -24,7 +24,6 @@ class FirebaseSignalingChannel ()
     private val job = Job()
     override val coroutineContext = Dispatchers.IO + job
 
-    private var role: String? = null
     private var listener: SignalingChannelListener? = null
 
     private fun connect() = launch {
@@ -33,7 +32,7 @@ class FirebaseSignalingChannel ()
         }
 
         db.collection("sessions")
-            .document(role!!)
+            .document(role)
             .addSnapshotListener { snapshot, e ->
                 e?.let {
                     Log.e(TAG, "Snapshot Listener Exception", it)
@@ -55,7 +54,7 @@ class FirebaseSignalingChannel ()
                     }
                 }
             }
-        db.collection("sessions").document(role!!)
+        db.collection("sessions").document(role)
             .collection("candidates")
             .addSnapshotListener { snapshot, e ->
                 e?.let {
@@ -77,13 +76,13 @@ class FirebaseSignalingChannel ()
             }
     }
 
-    override fun connect(role: String, listener: SignalingChannelListener) {
-        this.role = role
+    override fun connect(listener: SignalingChannelListener) {
         this.listener = listener
         connect()
     }
 
-    override fun sendSessionDescription(sendToRole: String, localSessionDescription: SessionDescription?) {
+    override fun sendSessionDescription(localSessionDescription: SessionDescription?) {
+        val sendToRole = if (role.contentEquals("camera")) "viewer" else "camera"
         localSessionDescription?.let {
             db.collection("sessions")
                 .document(sendToRole)
@@ -91,7 +90,7 @@ class FirebaseSignalingChannel ()
         }
     }
 
-    override fun sendIceCandidate(sendToRole: String, iceCandidate: IceCandidate?) {
+    override fun sendIceCandidate(iceCandidate: IceCandidate?) {
         iceCandidate?.let {
             val candidateConstant = hashMapOf(
                 "serverUrl" to iceCandidate.serverUrl,
@@ -100,6 +99,7 @@ class FirebaseSignalingChannel ()
                 "sdpCandidate" to iceCandidate.sdp
             )
 
+            val sendToRole = if (role.contentEquals("camera")) "viewer" else "camera"
             db.collection("sessions")
                 .document(sendToRole).collection("candidates")
                 .document()

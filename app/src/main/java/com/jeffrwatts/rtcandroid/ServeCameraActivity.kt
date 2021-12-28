@@ -67,7 +67,7 @@ class ServeCameraActivity : AppCompatActivity() {
         val created = rtcClient.createPeerConnection(object: PeerConnectionObserver(){
             override fun onIceCandidate(p0: IceCandidate?) {
                 super.onIceCandidate(p0)
-                signalingChannel.sendIceCandidate("viewer", p0)
+                signalingChannel.sendIceCandidate( p0)
                 rtcClient.addIceCandidate(p0)
             }
 
@@ -78,8 +78,8 @@ class ServeCameraActivity : AppCompatActivity() {
         })
 
         rtcClient.initSurfaceView(surfaceViewRenderer)
-        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
-        signalingChannel.connect("camera", object: SignalingChannelListener{
+        signalingChannel = if (useFirebase) FirebaseSignalingChannel("camera") else SocketSignalingChannel()
+        signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 buttonStartCapture.isEnabled = true
             }
@@ -96,7 +96,7 @@ class ServeCameraActivity : AppCompatActivity() {
                 rtcClient.createAnswer(object : AppSdpObserver() {
                     override fun onCreateSuccess(p0: SessionDescription?) {
                         super.onCreateSuccess(p0)
-                        signalingChannel.sendSessionDescription("viewer", p0)
+                        signalingChannel.sendSessionDescription(p0)
                     }
                 })
             }

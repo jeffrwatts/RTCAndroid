@@ -70,7 +70,7 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer.setOnClickListener {
             offer?.let {
                 if (!isNestDevice()) {
-                    signalingChannel.sendSessionDescription("camera", it)
+                    signalingChannel.sendSessionDescription(it)
                 } else {
                     sendOffer(it.description)
                 }
@@ -104,7 +104,7 @@ class ViewCameraActivity : AppCompatActivity() {
             override fun onIceCandidate(p0: IceCandidate?) {
                 super.onIceCandidate(p0)
                 if (!isNestDevice()) {
-                    signalingChannel.sendIceCandidate("camera", p0)
+                    signalingChannel.sendIceCandidate(p0)
                 }
                 rtcClient.addIceCandidate(p0)
             }
@@ -120,8 +120,8 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun createSignalingChannel(useFirebase: Boolean) {
-        signalingChannel = if (useFirebase) FirebaseSignalingChannel() else SocketSignalingChannel()
-        signalingChannel.connect("viewer", object: SignalingChannelListener{
+        signalingChannel = if (useFirebase) FirebaseSignalingChannel("viewer") else SocketSignalingChannel()
+        signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 // We've established the signaling channel, enable UI.
                 buttonCreateOffer.isEnabled = true
