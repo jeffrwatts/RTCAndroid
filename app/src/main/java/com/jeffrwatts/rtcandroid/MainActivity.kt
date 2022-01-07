@@ -121,6 +121,9 @@ class MainActivity : AppCompatActivity() {
                             val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
                             devices = parsedDeviceResponse.devices
                             runOnUiThread {
+                                if (devices.isNullOrEmpty()) {
+                                    Toast.makeText(this@MainActivity, "No Devices Found", Toast.LENGTH_LONG).show()
+                                }
                                 updateDevices()
                             }
                         } else {
@@ -140,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
         val buttonDevice3 = findViewById<Button>(R.id.buttonDevice3)
 
-        if (devices.isNotEmpty()) {
+        if (!devices.isNullOrEmpty()) {
             buttonDevice0.visibility = View.VISIBLE
             buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
             buttonDevice0.setOnClickListener {
