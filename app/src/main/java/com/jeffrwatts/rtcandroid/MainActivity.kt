@@ -14,6 +14,7 @@ import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.request.*
 import io.ktor.client.response.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.util.*
 import kotlinx.coroutines.*
@@ -109,26 +110,29 @@ class MainActivity : AppCompatActivity() {
                     CoroutineScope(Dispatchers.IO).launch {
                         val client = HttpClient(CIO)
                         val uri = String.format("%s/enterprises/%s/devices", Constants.sdm_endpoint, Constants.sdm_projectid)
-                        val response: HttpResponse = client.request (uri){
+                        val statement = client.request<HttpStatement>(uri){
                             // Configure request parameters exposed by HttpRequestBuilder
                             method = HttpMethod.Get
                             headers {
                                 append(HttpHeaders.Authorization, "Bearer $accessToken")
                             }
                         }
-                        if (response.status == HttpStatusCode.OK) {
-                            val devicesResponse = response.receive<String>()
-                            val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
-                            devices = parsedDeviceResponse.devices
-                            runOnUiThread {
-                                if (devices.isNullOrEmpty()) {
-                                    Toast.makeText(this@MainActivity, "No Devices Found", Toast.LENGTH_LONG).show()
+
+                        statement.execute { response->
+                            if (response.status == HttpStatusCode.OK) {
+                                val devicesResponse = response.receive<String>()
+                                val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
+                                devices = parsedDeviceResponse.devices
+                                runOnUiThread {
+                                    if (devices.isNullOrEmpty()) {
+                                        Toast.makeText(this@MainActivity, "No Devices Found", Toast.LENGTH_LONG).show()
+                                    }
+                                    updateDevices()
                                 }
-                                updateDevices()
-                            }
-                        } else {
-                            runOnUiThread {
-                                Toast.makeText(this@MainActivity, "get devices returned ${response.status}", Toast.LENGTH_LONG).show()
+                            } else {
+                                runOnUiThread {
+                                    Toast.makeText(this@MainActivity, "get devices returned ${response.status}", Toast.LENGTH_LONG).show()
+                                }
                             }
                         }
                     }

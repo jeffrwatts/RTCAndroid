@@ -7,14 +7,16 @@ import android.widget.Button
 import android.widget.Toast
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
+import io.ktor.client.features.*
 import io.ktor.client.request.*
+import io.ktor.client.request.request
 import io.ktor.client.response.*
+import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.util.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.io.readUTF8Line
 import kotlinx.coroutines.launch
 import net.openid.appauth.AuthState
 import net.openid.appauth.AuthorizationException
@@ -24,7 +26,6 @@ import org.webrtc.*
 import java.lang.Exception
 import java.lang.StringBuilder
 
-@KtorExperimentalAPI
 @ExperimentalCoroutinesApi
 class ViewCameraActivity : AppCompatActivity() {
     companion object {
@@ -44,7 +45,6 @@ class ViewCameraActivity : AppCompatActivity() {
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
 
     private lateinit var authService: AuthorizationService
-    private lateinit var authStateManager: AuthStateManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -157,34 +157,36 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun sendOffer(sdpOffer: String) {
-        authStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
+        AuthStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
             override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
                 accessToken?.let {
                     CoroutineScope(Dispatchers.IO).launch {
                         val client = HttpClient(CIO)
                         val uri = String.format("%s/%s/:executeCommand", Constants.sdm_endpoint, device_name)
-                        val response: HttpResponse = client.request (uri){
+                        val statement = client.request<HttpStatement> (uri){
                             // Configure request parameters exposed by HttpRequestBuilder
                             method = HttpMethod.Post
                             headers {
                                 append(HttpHeaders.Authorization, "Bearer $accessToken")
                             }
+
                             val command = buildGenerateWbRtcCommand(sdpOffer)
                             body = command
                         }
 
-                        //val responseBody = response.receive<String>()
-                        if (response.status == HttpStatusCode.OK) {
-                            Log.d(TAG, "GenerateWbRtcCommand::Success")
-                        } else {
-                            val errorResponse = StringBuilder()
-                            var errorResponseLine = response.content.readUTF8Line()
-                            while (!errorResponseLine.isNullOrEmpty()) {
-                                errorResponse.append(errorResponseLine.toString())
-                                errorResponseLine = response.content.readUTF8Line()
+                        try {
+                            statement.execute { response ->
+                                runOnUiThread {
+                                    Toast.makeText(this@ViewCameraActivity, "Got Answer!!!", Toast.LENGTH_LONG).show()
+                                }
+                                Log.d(TAG, "GenerateWbRtcCommand::Success")
                             }
-                            val errorString = errorResponse.toString()
-                            Log.d(TAG, "GenerateWbRtcCommand: ${errorString}")
+
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                Toast.makeText(this@ViewCameraActivity, "Failed!", Toast.LENGTH_LONG).show()
+                            }
+                            Log.e(TAG, "GenerateWebRtcCommand::Failed", e)
                         }
                     }
                 }
