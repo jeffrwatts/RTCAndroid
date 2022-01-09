@@ -42,10 +42,10 @@ class SocketSignalingChannel() : SignalingChannel, CoroutineScope {
                 val sendData = sendChannel.openSubscription()
                 try {
                     while (true) {
-                        sendData.poll()?.let {
+                        sendData.tryReceive().getOrNull()?.let {
                             outgoing.send(Frame.Text(it))
                         }
-                        incoming.poll()?.let { frame ->
+                        incoming.tryReceive().getOrNull()?.let { frame ->
                             if (frame is Frame.Text) {
                                 val data = frame.readText()
                                 val jsonObject = gson.fromJson(data, JsonObject::class.java)
