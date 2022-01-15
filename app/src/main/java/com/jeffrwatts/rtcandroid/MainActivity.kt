@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authService: AuthorizationService
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private var devices: List<Device> = emptyList()
-    private var useFirebase = true
+    private var useFirebase = false
 
 
     override fun onCreate(savedInstanceState: Bundle?) {

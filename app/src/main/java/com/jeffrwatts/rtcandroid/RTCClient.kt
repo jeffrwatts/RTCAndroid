@@ -53,7 +53,7 @@ class RTCClient (private val context: Context) {
         val iceServers = listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
         try {
             val rtcConfig = PeerConnection.RTCConfiguration(iceServers)
-            rtcConfig.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+            rtcConfig.sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
             peerConnection = peerConnectionFactory.createPeerConnection(rtcConfig, observer)
         } catch (ex: Exception) {
             Log.e(TAG, "Failed to create Peer Connection", ex)
