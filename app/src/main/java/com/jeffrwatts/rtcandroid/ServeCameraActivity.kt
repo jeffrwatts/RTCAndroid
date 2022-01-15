@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
+import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -63,21 +64,9 @@ class ServeCameraActivity : AppCompatActivity() {
 
     private fun onCameraPermissionGranted() {
         rtcClient = RTCClient(applicationContext)
-
-        val created = rtcClient.createPeerConnection(object: PeerConnectionObserver(){
-            override fun onIceCandidate(p0: IceCandidate?) {
-                super.onIceCandidate(p0)
-                signalingChannel.sendIceCandidate( p0)
-                rtcClient.addIceCandidate(p0)
-            }
-
-            override fun onAddStream(p0: MediaStream?) {
-                super.onAddStream(p0)
-                p0?.videoTracks?.get(0)?.addSink(surfaceViewRenderer)
-            }
-        })
-
+        rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
+
         signalingChannel = if (useFirebase) FirebaseSignalingChannel("camera") else SocketSignalingChannel()
         signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
@@ -129,6 +118,89 @@ class ServeCameraActivity : AppCompatActivity() {
         })
     }
 
+    private val peerConnectionObserver = object: PeerConnection.Observer {
+        override fun onSignalingChange(p0: PeerConnection.SignalingState?) {
+            runOnUiThread {
+                val signalingState: String = when (p0) {
+                    PeerConnection.SignalingState.CLOSED -> "Signaling State: CLOSED"
+                    PeerConnection.SignalingState.HAVE_LOCAL_OFFER -> "Signaling State: HAVE_LOCAL_OFFER"
+                    PeerConnection.SignalingState.HAVE_LOCAL_PRANSWER -> "Signaling State: HAVE_LOCAL_PRANSWER"
+                    PeerConnection.SignalingState.HAVE_REMOTE_OFFER -> "Signaling State: HAVE_REMOTE_OFFER"
+                    PeerConnection.SignalingState.HAVE_REMOTE_PRANSWER -> "Signaling State: HAVE_REMOTE_PRANSWER"
+                    PeerConnection.SignalingState.STABLE -> "Signaling State: STABLE"
+                    else -> "Signaling State: UNKNOWN"
+                }
+                findViewById<TextView>(R.id.textViewSignalingState).text = signalingState;
+                Log.d(ViewCameraActivity.TAG, "onSignalingChange: $signalingState")
+            }
+        }
+
+        override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
+            runOnUiThread {
+                val iceConnectionState: String = when (p0) {
+                    PeerConnection.IceConnectionState.CHECKING -> "Ice Connection State: CHECKING"
+                    PeerConnection.IceConnectionState.COMPLETED -> "Ice Connection State: COMPLETED"
+                    PeerConnection.IceConnectionState.CLOSED -> "Ice Connection State: CLOSED"
+                    PeerConnection.IceConnectionState.CONNECTED -> "Ice Connection State: CONNECTED"
+                    PeerConnection.IceConnectionState.DISCONNECTED -> "Ice Connection State: DISCONNECTED"
+                    PeerConnection.IceConnectionState.FAILED -> "Ice Connection State: FAILED"
+                    PeerConnection.IceConnectionState.NEW -> "Ice Connection State: NEW"
+                    else -> "Ice Connection State: UNKNOWN"
+                }
+                findViewById<TextView>(R.id.textViewIceConnectionState).text = iceConnectionState
+                Log.d(ViewCameraActivity.TAG, "onIceConnectionChange: $iceConnectionState")
+            }
+        }
+
+        override fun onIceConnectionReceivingChange(p0: Boolean) {
+            Log.d(ViewCameraActivity.TAG, "onIceConnectionReceivingChange")
+        }
+
+        override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {
+            runOnUiThread {
+                val iceGatheringState: String = when (p0) {
+                    PeerConnection.IceGatheringState.COMPLETE -> "Ice Gathering State: COMPLETE"
+                    PeerConnection.IceGatheringState.GATHERING -> "Ice Gathering State: GATHERING"
+                    PeerConnection.IceGatheringState.NEW -> "Ice Gathering State: NEW"
+                    else -> "Ice Gathering State: UNKNOWN"
+                }
+                findViewById<TextView>(R.id.textViewIceGatheringState).text = iceGatheringState
+                Log.d(ViewCameraActivity.TAG, "onIceGatheringChange: $iceGatheringState")
+            }
+            Log.d(ViewCameraActivity.TAG, "onIceGatheringChange")
+        }
+
+        override fun onIceCandidate(p0: IceCandidate?) {
+            Log.d(ViewCameraActivity.TAG, "onIceCandidate")
+            signalingChannel.sendIceCandidate( p0)
+            rtcClient.addIceCandidate(p0)
+        }
+
+        override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {
+            Log.d(ViewCameraActivity.TAG, "onIceCandidatesRemoved")
+        }
+
+        override fun onAddStream(p0: MediaStream?) {
+            Log.d(ViewCameraActivity.TAG, "onAddStream")
+        }
+
+        override fun onRemoveStream(p0: MediaStream?) {
+            Log.d(ViewCameraActivity.TAG, "onRemoveStream")
+        }
+
+        override fun onDataChannel(p0: DataChannel?) {
+            Log.d(ViewCameraActivity.TAG, "onDataChannel")
+        }
+
+        override fun onRenegotiationNeeded() {
+            Log.d(ViewCameraActivity.TAG, "onRenegotiationNeeded")
+        }
+
+        override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {
+            Log.d(ViewCameraActivity.TAG, "onAddTrack")
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == CAMERA_AUDIO_PERMISSION_REQUEST_CODE && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
@@ -136,4 +208,5 @@ class ServeCameraActivity : AppCompatActivity() {
         } else {
             Toast.makeText(this, "Camera Permission Denied", Toast.LENGTH_LONG).show()
         }
-    }}
+    }
+}
