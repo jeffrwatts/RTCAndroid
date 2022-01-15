@@ -12,6 +12,7 @@ class RTCClient (private val context: Context) {
         private const val LOCAL_STREAM_ID = "local_track"
     }
     private val rootEglBase: EglBase = EglBase.create()
+    private val sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
 
     private var peerConnection: PeerConnection? = null
     private var peerConnectionFactory: PeerConnectionFactory
@@ -53,7 +54,7 @@ class RTCClient (private val context: Context) {
         val iceServers = listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
         try {
             val rtcConfig = PeerConnection.RTCConfiguration(iceServers)
-            rtcConfig.sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
+            rtcConfig.sdpSemantics = sdpSemantics
             peerConnection = peerConnectionFactory.createPeerConnection(rtcConfig, observer)
         } catch (ex: Exception) {
             Log.e(TAG, "Failed to create Peer Connection", ex)
@@ -86,10 +87,17 @@ class RTCClient (private val context: Context) {
                 val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
                 localVideoTrack.addSink(localVideoOutput)
 
-                // Connect the Video Track to a Media Stream and add it to the PeerConnection.
-                val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
-                localStream.addTrack(localVideoTrack)
-                peer.addStream(localStream)
+                // Connect the video source to the PeerConnection.
+                when (sdpSemantics) {
+                    PeerConnection.SdpSemantics.PLAN_B -> {
+                        val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
+                        localStream.addTrack(localVideoTrack)
+                        peer.addStream(localStream)
+                    }
+                    PeerConnection.SdpSemantics.UNIFIED_PLAN -> {
+                        peerConnection?.addTransceiver(localVideoTrack)
+                    }
+                }
                 captureStarted = true
             }
         }
