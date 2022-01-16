@@ -6,14 +6,13 @@ import org.webrtc.*
 import java.lang.Exception
 import java.lang.StringBuilder
 
-class RTCClient (private val context: Context) {
+class RTCClient (private val context: Context, private val sdpSemantics: PeerConnection.SdpSemantics) {
     companion object {
         const val TAG = "RTCClient"
         private const val LOCAL_TRACK_ID = "local_track"
         private const val LOCAL_STREAM_ID = "local_track"
     }
     private val rootEglBase: EglBase = EglBase.create()
-    private val sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
 
     private var peerConnection: PeerConnection? = null
     private var peerConnectionFactory: PeerConnectionFactory

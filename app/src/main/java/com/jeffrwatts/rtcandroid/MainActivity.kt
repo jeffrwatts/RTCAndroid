@@ -21,7 +21,6 @@ import kotlinx.coroutines.*
 import net.openid.appauth.*
 
 @ExperimentalCoroutinesApi
-@KtorExperimentalAPI
 class MainActivity : AppCompatActivity() {
     // If receiving an empty device list, go to https://nestservices.google.com/partnerconnections and enable the devices.
 
@@ -35,7 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var authService: AuthorizationService
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private var devices: List<Device> = emptyList()
-    private var useFirebase = false
+    private var useUnifiedPlan = false
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,22 +58,22 @@ class MainActivity : AppCompatActivity() {
         val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
         buttonServeCamera.setOnClickListener {
             val intent = Intent(this, ServeCameraActivity::class.java)
-            intent.putExtra(Constants.extra_use_firebase, useFirebase)
+            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
             startActivity(intent)
         }
 
         val buttonViewCamera = findViewById<Button>(R.id.buttonViewCamera)
         buttonViewCamera.setOnClickListener {
             val intent = Intent(this, ViewCameraActivity::class.java)
-            intent.putExtra(Constants.extra_use_firebase, useFirebase)
+            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
             startActivity(intent)
         }
 
-        val buttonSignaling = findViewById<Button>(R.id.buttonSignalingClient)
-        buttonSignaling.text = if (useFirebase) "Signaling: Firebase" else "Signaling: WebSocket"
-        buttonSignaling.setOnClickListener {
-            useFirebase = !useFirebase
-            buttonSignaling.text = if (useFirebase) "Signaling: Firebase" else "Signaling: WebSocket"
+        val buttonSdpPlan = findViewById<Button>(R.id.buttonSdpPlan)
+        buttonSdpPlan.text = if (useUnifiedPlan) "SDP: Unified" else "SDP: PlanB"
+        buttonSdpPlan.setOnClickListener {
+            useUnifiedPlan = !useUnifiedPlan
+            buttonSdpPlan.text = if (useUnifiedPlan) "SDP: Unified" else "SDP: PlanB"
         }
 
         buttonAuthenticate = findViewById<Button>(R.id.buttonAuthenticate)

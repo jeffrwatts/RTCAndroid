@@ -92,21 +92,22 @@ class ViewCameraActivity : AppCompatActivity() {
         authService = AuthorizationService(this)
 
         // Create RTC Peer Connection.
-        createRTCPeerConnection()
+        val useUnifiedPlan = intent.getBooleanExtra(Constants.extra_use_unified_plan, false)
+        val sdpSemantics = if (useUnifiedPlan) PeerConnection.SdpSemantics.UNIFIED_PLAN else PeerConnection.SdpSemantics.PLAN_B
+        createRTCPeerConnection(sdpSemantics)
 
         // Instantiate the signaling channel.
-        val useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
-        createSignalingChannel(useFirebase)
+        createSignalingChannel()
     }
 
-    private fun createRTCPeerConnection() {
-        rtcClient = RTCClient(applicationContext)
+    private fun createRTCPeerConnection(sdpSemantics: PeerConnection.SdpSemantics) {
+        rtcClient = RTCClient(applicationContext, sdpSemantics)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
     }
 
-    private fun createSignalingChannel(useFirebase: Boolean) {
-        signalingChannel = if (useFirebase) FirebaseSignalingChannel("viewer") else SocketSignalingChannel()
+    private fun createSignalingChannel() {
+        signalingChannel = SocketSignalingChannel()
         signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 // We've established the signaling channel, enable UI.

@@ -15,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.webrtc.*
 import java.lang.Exception
 
-@KtorExperimentalAPI
 @ExperimentalCoroutinesApi
 class ServeCameraActivity : AppCompatActivity() {
     companion object {
@@ -23,7 +22,7 @@ class ServeCameraActivity : AppCompatActivity() {
         private const val CAMERA_AUDIO_PERMISSION_REQUEST_CODE = 1
     }
 
-    private var useFirebase = true
+    private var sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
 
     private lateinit var buttonStartCapture: Button
     private lateinit var buttonEndCapture: Button
@@ -36,7 +35,8 @@ class ServeCameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_serve_camera)
 
-        useFirebase = intent.getBooleanExtra(Constants.extra_use_firebase, true)
+        val useUnifiedPlan = intent.getBooleanExtra(Constants.extra_use_unified_plan, false)
+        sdpSemantics = if (useUnifiedPlan) PeerConnection.SdpSemantics.UNIFIED_PLAN else PeerConnection.SdpSemantics.PLAN_B
 
         buttonStartCapture = findViewById<Button>(R.id.buttonStartCapture)
         buttonStartCapture.isEnabled = false
@@ -63,11 +63,11 @@ class ServeCameraActivity : AppCompatActivity() {
     }
 
     private fun onCameraPermissionGranted() {
-        rtcClient = RTCClient(applicationContext)
+        rtcClient = RTCClient(applicationContext, sdpSemantics)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
 
-        signalingChannel = if (useFirebase) FirebaseSignalingChannel("camera") else SocketSignalingChannel()
+        signalingChannel = SocketSignalingChannel()
         signalingChannel.connect(object: SignalingChannelListener{
             override fun onConnectionEstablished() {
                 runOnUiThread { buttonStartCapture.isEnabled = true }
@@ -130,7 +130,7 @@ class ServeCameraActivity : AppCompatActivity() {
                     PeerConnection.SignalingState.STABLE -> "Signaling State: STABLE"
                     else -> "Signaling State: UNKNOWN"
                 }
-                findViewById<TextView>(R.id.textViewSignalingState).text = signalingState;
+                findViewById<TextView>(R.id.textViewSignalingState).text = signalingState
                 Log.d(ViewCameraActivity.TAG, "onSignalingChange: $signalingState")
             }
         }

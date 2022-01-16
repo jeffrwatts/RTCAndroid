@@ -15,10 +15,9 @@ import org.webrtc.SessionDescription
 import java.lang.Exception
 
 @ExperimentalCoroutinesApi
-@KtorExperimentalAPI
 class SocketSignalingChannel() : SignalingChannel, CoroutineScope {
     companion object {
-        private const val HOST_ADDRESS = "ktor-signaling-server.herokuapp.com" // "192.168.86.31"
+        private const val HOST_ADDRESS = "ktor-signaling-server.herokuapp.com" // "Local testing: 192.168.86.31"
     }
 
     private val job = Job()

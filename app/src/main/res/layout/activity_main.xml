@@ -16,7 +16,7 @@
         android:text="Authenticate Nest"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/buttonSignalingClient" />
+        app:layout_constraintTop_toBottomOf="@+id/buttonSdpPlan" />
 
     <Button
         android:id="@+id/buttonGetDevices"
@@ -105,13 +105,13 @@
         app:layout_constraintTop_toBottomOf="@+id/buttonServeCamera" />
 
     <Button
-        android:id="@+id/buttonSignalingClient"
+        android:id="@+id/buttonSdpPlan"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="8dp"
-        android:text="Signaling"
+        android:text="Sdp Plan"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/buttonViewCamera" />
