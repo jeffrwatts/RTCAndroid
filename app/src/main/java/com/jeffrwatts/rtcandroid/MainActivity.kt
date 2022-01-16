@@ -8,7 +8,7 @@ import android.util.Log
 import android.view.View
 import android.widget.Button
 import android.widget.Toast
-import com.google.gson.Gson
+import androidx.lifecycle.ViewModelProvider
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -29,13 +29,13 @@ class MainActivity : AppCompatActivity() {
         private const val AUTH_REQUEST_CODE = 1
     }
 
-    private lateinit var buttonGetDevices: Button
+    private lateinit var buttonRefreshDevices: Button
     private lateinit var buttonAuthenticate: Button
     private lateinit var authService: AuthorizationService
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
-    private var devices: List<Device> = emptyList()
     private var useUnifiedPlan = false
 
+    private val nestDeviceViewModel by lazy { ViewModelProvider(this).get(NestDeviceViewModel::class.java) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +52,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 authServiceConfig = serviceConfiguration
                 buttonAuthenticate.isEnabled = true
-                buttonGetDevices.isEnabled = AuthStateManager.getCurrent().isAuthorized
+                buttonRefreshDevices.isEnabled = AuthStateManager.getCurrent().isAuthorized
             })
 
         val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
@@ -82,13 +82,12 @@ class MainActivity : AppCompatActivity() {
             doAuthorization()
         }
 
-        buttonGetDevices = findViewById<Button>(R.id.buttonGetDevices)
-        buttonGetDevices.isEnabled = false
-        buttonGetDevices.setOnClickListener {
-            getDevices()
+        buttonRefreshDevices = findViewById<Button>(R.id.buttonRefreshDevices)
+        buttonRefreshDevices.isEnabled = false
+        buttonRefreshDevices.setOnClickListener {
+            refreshDeviceList(forceRefresh = true)
         }
-
-        updateDevices()
+        refreshDeviceList(forceRefresh = false)
     }
 
     private fun doAuthorization() {
@@ -102,88 +101,64 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getDevices() {
-        AuthStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction {
-            override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
-                accessToken?.let {
-                    CoroutineScope(Dispatchers.IO).launch {
-                        val client = HttpClient(CIO)
-                        val uri = String.format("%s/enterprises/%s/devices", Constants.sdm_endpoint, Constants.sdm_projectid)
-                        val statement = client.request<HttpStatement>(uri){
-                            // Configure request parameters exposed by HttpRequestBuilder
-                            method = HttpMethod.Get
-                            headers {
-                                append(HttpHeaders.Authorization, "Bearer $accessToken")
-                            }
-                        }
+    private fun refreshDeviceList (forceRefresh: Boolean) {
+        nestDeviceViewModel.getDevices(this, forceRefresh = forceRefresh).observe(this, { devices ->
+            val buttonDevice0 = findViewById<Button>(R.id.buttonDevice0)
+            val buttonDevice1 = findViewById<Button>(R.id.buttonDevice1)
+            val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
+            val buttonDevice3 = findViewById<Button>(R.id.buttonDevice3)
 
-                        statement.execute { response->
-                            if (response.status == HttpStatusCode.OK) {
-                                val devicesResponse = response.receive<String>()
-                                val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
-                                devices = parsedDeviceResponse.devices
-                                runOnUiThread {
-                                    if (devices.isNullOrEmpty()) {
-                                        Toast.makeText(this@MainActivity, "No Devices Found", Toast.LENGTH_LONG).show()
-                                    }
-                                    updateDevices()
-                                }
-                            } else {
-                                runOnUiThread {
-                                    Toast.makeText(this@MainActivity, "get devices returned ${response.status}", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        })
-    }
-
-    private fun updateDevices() {
-        val buttonDevice0 = findViewById<Button>(R.id.buttonDevice0)
-        val buttonDevice1 = findViewById<Button>(R.id.buttonDevice1)
-        val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
-        val buttonDevice3 = findViewById<Button>(R.id.buttonDevice3)
-
-        if (!devices.isNullOrEmpty()) {
-            buttonDevice0.visibility = View.VISIBLE
-            buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
-            buttonDevice0.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(Constants.extra_device_name, devices[0].name)
-                startActivity(intent)
-            }
-
-            buttonDevice1.visibility = View.VISIBLE
-            buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
-            buttonDevice1.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(Constants.extra_device_name, devices[1].name)
-                startActivity(intent)
-            }
-
-            buttonDevice2.visibility = View.VISIBLE
-            buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
-            buttonDevice2.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(Constants.extra_device_name, devices[2].name)
-                startActivity(intent)
-            }
-
-            buttonDevice3.visibility = View.VISIBLE
-            buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
-            buttonDevice3.setOnClickListener {
-                val intent = Intent(this, ViewCameraActivity::class.java)
-                intent.putExtra(Constants.extra_device_name, devices[3].name)
-                startActivity(intent)
-            }
-        } else {
             buttonDevice0.visibility = View.GONE
             buttonDevice1.visibility = View.GONE
             buttonDevice2.visibility = View.GONE
             buttonDevice3.visibility = View.GONE
-        }
+
+            if (devices.isNullOrEmpty()) {
+                Toast.makeText(this, "No Devices", Toast.LENGTH_LONG).show()
+                return@observe
+            }
+
+            // TODO Replace with RecyclerView
+            if (devices.isNotEmpty()) {
+                buttonDevice0.visibility = View.VISIBLE
+                buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
+                buttonDevice0.setOnClickListener {
+                    val intent = Intent(this, ViewCameraActivity::class.java)
+                    intent.putExtra(Constants.extra_device_name, devices[0].name)
+                    startActivity(intent)
+                }
+            }
+
+            if (devices.size > 1) {
+                buttonDevice1.visibility = View.VISIBLE
+                buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
+                buttonDevice1.setOnClickListener {
+                    val intent = Intent(this, ViewCameraActivity::class.java)
+                    intent.putExtra(Constants.extra_device_name, devices[1].name)
+                    startActivity(intent)
+                }
+            }
+
+            if (devices.size > 2) {
+                buttonDevice2.visibility = View.VISIBLE
+                buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
+                buttonDevice2.setOnClickListener {
+                    val intent = Intent(this, ViewCameraActivity::class.java)
+                    intent.putExtra(Constants.extra_device_name, devices[2].name)
+                    startActivity(intent)
+                }
+            }
+
+            if (devices.size > 3) {
+                buttonDevice3.visibility = View.VISIBLE
+                buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
+                buttonDevice3.setOnClickListener {
+                    val intent = Intent(this, ViewCameraActivity::class.java)
+                    intent.putExtra(Constants.extra_device_name, devices[3].name)
+                    startActivity(intent)
+                }
+            }
+        })
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -202,7 +177,8 @@ class MainActivity : AppCompatActivity() {
                         AuthStateManager.updateAfterTokenResponse(token_response, ex)
 
                         token_response?.let {
-                            buttonGetDevices.isEnabled = true
+                            buttonRefreshDevices.isEnabled = true
+                            refreshDeviceList(forceRefresh = false)
                         }
 
                         ex?.let {
