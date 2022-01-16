@@ -6,7 +6,6 @@ import android.util.Log
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import com.google.rpc.context.AttributeContext
 import io.ktor.client.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.features.*
@@ -27,7 +26,6 @@ import net.openid.appauth.AuthorizationService
 import org.json.JSONObject
 import org.webrtc.*
 import java.lang.Exception
-import java.lang.StringBuilder
 
 @ExperimentalCoroutinesApi
 class ViewCameraActivity : AppCompatActivity() {
@@ -107,32 +105,14 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun createSignalingChannel() {
-        signalingChannel = SocketSignalingChannel()
-        signalingChannel.connect(object: SignalingChannelListener{
-            override fun onConnectionEstablished() {
-                // We've established the signaling channel, enable UI.
-                runOnUiThread { buttonCreateOffer.isEnabled = true }
-            }
+        signalingChannel = SignalingChannel()
+        signalingChannel.onConnectionEstablished = { runOnUiThread { buttonCreateOffer.isEnabled = true } }
+        signalingChannel.onError = { e-> runOnUiThread { Toast.makeText(this, e.localizedMessage, Toast.LENGTH_LONG).show() } }
+        signalingChannel.onIceCandidateReceived = { iceCandidate -> rtcClient.addIceCandidate(iceCandidate) }
 
-            override fun onError(e: Exception) {
-                runOnUiThread {
-                    Toast.makeText(this@ViewCameraActivity, e.localizedMessage, Toast.LENGTH_LONG).show()
-                }
-            }
+        signalingChannel.onAnswerReceived = { sessionDescription -> rtcClient.onRemoteSessionReceived(sessionDescription) }
 
-            override fun onOfferReceived(description: SessionDescription) {
-                // Should not happen in viewer context.
-                Log.d(TAG, "onOfferReceived")
-            }
-
-            override fun onAnswerReceived(description: SessionDescription) {
-                rtcClient.onRemoteSessionReceived(description)
-            }
-
-            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
-                rtcClient.addIceCandidate(iceCandidate)
-            }
-        })
+        signalingChannel.connect()
     }
 
     private fun buildGenerateWbRtcCommand (sdpOffer: String): String {

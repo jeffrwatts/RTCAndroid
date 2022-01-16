@@ -10,10 +10,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import io.ktor.util.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.webrtc.*
-import java.lang.Exception
 
 @ExperimentalCoroutinesApi
 class ServeCameraActivity : AppCompatActivity() {
@@ -67,37 +65,22 @@ class ServeCameraActivity : AppCompatActivity() {
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
 
-        signalingChannel = SocketSignalingChannel()
-        signalingChannel.connect(object: SignalingChannelListener{
-            override fun onConnectionEstablished() {
-                runOnUiThread { buttonStartCapture.isEnabled = true }
-            }
+        signalingChannel = SignalingChannel()
+        signalingChannel.onConnectionEstablished = { runOnUiThread { buttonStartCapture.isEnabled = true } }
+        signalingChannel.onError = { e-> runOnUiThread { Toast.makeText(this, e.localizedMessage, Toast.LENGTH_LONG).show() } }
+        signalingChannel.onIceCandidateReceived = { iceCandidate -> rtcClient.addIceCandidate(iceCandidate) }
 
-            override fun onError(e: Exception) {
-                runOnUiThread {
-                    Toast.makeText(this@ServeCameraActivity, e.localizedMessage, Toast.LENGTH_LONG).show()
+        signalingChannel.onOfferReceived = { sessionDescription ->
+            rtcClient.onRemoteSessionReceived(sessionDescription)
+            rtcClient.createAnswer(object : AppSdpObserver() {
+                override fun onCreateSuccess(p0: SessionDescription?) {
+                    super.onCreateSuccess(p0)
+                    signalingChannel.sendSessionDescription(p0)
                 }
-            }
+            })
+        }
 
-            override fun onOfferReceived(description: SessionDescription) {
-                // Should not happen in viewer context.
-                rtcClient.onRemoteSessionReceived(description)
-                rtcClient.createAnswer(object : AppSdpObserver() {
-                    override fun onCreateSuccess(p0: SessionDescription?) {
-                        super.onCreateSuccess(p0)
-                        signalingChannel.sendSessionDescription(p0)
-                    }
-                })
-            }
-
-            override fun onAnswerReceived(description: SessionDescription) {
-                Log.d(TAG, "onAnswerReceived should not happen in this context.")
-            }
-
-            override fun onIceCandidateReceived(iceCandidate: IceCandidate) {
-                rtcClient.addIceCandidate(iceCandidate)
-            }
-        })
+        signalingChannel.connect()
     }
 
     private fun registerDataChannelObserver() {
