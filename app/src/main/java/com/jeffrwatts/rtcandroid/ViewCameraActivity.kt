@@ -53,6 +53,9 @@ class ViewCameraActivity : AppCompatActivity() {
 
         // Get Configuration
         device_name = intent.getStringExtra(Constants.extra_device_name)
+        val textViewDeviceFriendlyName = findViewById<TextView>(R.id.textViewDeviceName)
+        val deviceFriendlyName = intent.getStringExtra(Constants.extra_device_friendly_name)
+        textViewDeviceFriendlyName.text = "Device Name: $deviceFriendlyName"
 
         buttonCreateOffer = findViewById<Button>(R.id.buttonCreateOffer)
         buttonCreateOffer.isEnabled = false

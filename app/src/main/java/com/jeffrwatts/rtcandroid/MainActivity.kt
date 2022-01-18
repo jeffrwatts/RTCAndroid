@@ -5,10 +5,13 @@ import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
-import android.view.View
 import android.widget.Button
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import io.ktor.client.*
 import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
@@ -19,6 +22,10 @@ import io.ktor.http.*
 import io.ktor.util.*
 import kotlinx.coroutines.*
 import net.openid.appauth.*
+import androidx.recyclerview.widget.DividerItemDecoration
+
+
+
 
 @ExperimentalCoroutinesApi
 class MainActivity : AppCompatActivity() {
@@ -29,8 +36,10 @@ class MainActivity : AppCompatActivity() {
         private const val AUTH_REQUEST_CODE = 1
     }
 
+    private lateinit var nestDeviceAdapter: NestDeviceAdapter
     private lateinit var buttonRefreshDevices: Button
     private lateinit var buttonAuthenticate: Button
+    private lateinit var nestDevicesView: RecyclerView
     private lateinit var authService: AuthorizationService
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
     private var useUnifiedPlan = false
@@ -40,6 +49,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+
+        // Hack because current icons are black.
+        AppCompatDelegate.setDefaultNightMode(MODE_NIGHT_NO)
 
         authService = AuthorizationService(this)
 
@@ -66,6 +78,7 @@ class MainActivity : AppCompatActivity() {
         buttonViewCamera.setOnClickListener {
             val intent = Intent(this, ViewCameraActivity::class.java)
             intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
+            intent.putExtra(Constants.extra_device_friendly_name, "Remote Android Camera")
             startActivity(intent)
         }
 
@@ -87,6 +100,21 @@ class MainActivity : AppCompatActivity() {
         buttonRefreshDevices.setOnClickListener {
             refreshDeviceList(forceRefresh = true)
         }
+
+        nestDevicesView = findViewById(R.id.recyclerViewNestDevices)
+        nestDeviceAdapter = NestDeviceAdapter { device ->
+            val intent = Intent(this, ViewCameraActivity::class.java)
+            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
+            intent.putExtra(Constants.extra_device_name, device.name)
+            intent.putExtra(Constants.extra_device_friendly_name, device.traits.deviceInfoTrait.customName)
+            startActivity(intent)
+        }
+
+        val layoutManager = LinearLayoutManager(this)
+        nestDevicesView.setLayoutManager(layoutManager);
+        val dividerItemDecoration = DividerItemDecoration(nestDevicesView.context, layoutManager.orientation)
+        nestDevicesView.addItemDecoration(dividerItemDecoration)
+        nestDevicesView.adapter = nestDeviceAdapter
         refreshDeviceList(forceRefresh = false)
     }
 
@@ -103,61 +131,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshDeviceList (forceRefresh: Boolean) {
         nestDeviceViewModel.getDevices(this, forceRefresh = forceRefresh).observe(this, { devices ->
-            val buttonDevice0 = findViewById<Button>(R.id.buttonDevice0)
-            val buttonDevice1 = findViewById<Button>(R.id.buttonDevice1)
-            val buttonDevice2 = findViewById<Button>(R.id.buttonDevice2)
-            val buttonDevice3 = findViewById<Button>(R.id.buttonDevice3)
-
-            buttonDevice0.visibility = View.GONE
-            buttonDevice1.visibility = View.GONE
-            buttonDevice2.visibility = View.GONE
-            buttonDevice3.visibility = View.GONE
-
-            if (devices.isNullOrEmpty()) {
-                Toast.makeText(this, "No Devices", Toast.LENGTH_LONG).show()
-                return@observe
-            }
-
-            // TODO Replace with RecyclerView
-            if (devices.isNotEmpty()) {
-                buttonDevice0.visibility = View.VISIBLE
-                buttonDevice0.text = devices[0].traits.deviceInfoTrait.customName
-                buttonDevice0.setOnClickListener {
-                    val intent = Intent(this, ViewCameraActivity::class.java)
-                    intent.putExtra(Constants.extra_device_name, devices[0].name)
-                    startActivity(intent)
-                }
-            }
-
-            if (devices.size > 1) {
-                buttonDevice1.visibility = View.VISIBLE
-                buttonDevice1.text = devices[1].traits.deviceInfoTrait.customName
-                buttonDevice1.setOnClickListener {
-                    val intent = Intent(this, ViewCameraActivity::class.java)
-                    intent.putExtra(Constants.extra_device_name, devices[1].name)
-                    startActivity(intent)
-                }
-            }
-
-            if (devices.size > 2) {
-                buttonDevice2.visibility = View.VISIBLE
-                buttonDevice2.text = devices[2].traits.deviceInfoTrait.customName
-                buttonDevice2.setOnClickListener {
-                    val intent = Intent(this, ViewCameraActivity::class.java)
-                    intent.putExtra(Constants.extra_device_name, devices[2].name)
-                    startActivity(intent)
-                }
-            }
-
-            if (devices.size > 3) {
-                buttonDevice3.visibility = View.VISIBLE
-                buttonDevice3.text = devices[3].traits.deviceInfoTrait.customName
-                buttonDevice3.setOnClickListener {
-                    val intent = Intent(this, ViewCameraActivity::class.java)
-                    intent.putExtra(Constants.extra_device_name, devices[3].name)
-                    startActivity(intent)
-                }
-            }
+            val itemsBefore = nestDeviceAdapter.itemCount
+            nestDeviceAdapter.submitList(devices)
+            val itemsAfter = nestDeviceAdapter.itemCount
+            Log.d(TAG, "Items Before: ${itemsBefore}, Items After: ${itemsAfter}")
         })
     }
 
