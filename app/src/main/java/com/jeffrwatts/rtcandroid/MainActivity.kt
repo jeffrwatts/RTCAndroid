@@ -50,9 +50,6 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // Hack because current icons are black.
-        AppCompatDelegate.setDefaultNightMode(MODE_NIGHT_NO)
-
         authService = AuthorizationService(this)
 
         AuthorizationServiceConfiguration.fetchFromIssuer(
