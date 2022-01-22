@@ -6,13 +6,16 @@
     <uses-permission android:name="android.permission.CAMERA" />
 
     <application
+        android:name=".RTCApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:name = ".RTCApplication"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.RTCAndroid">
+        <activity
+            android:name=".RTCLoopbackActivity"
+            android:exported="false" />
         <activity
             android:name=".ServeCameraActivity"
             android:exported="false" />

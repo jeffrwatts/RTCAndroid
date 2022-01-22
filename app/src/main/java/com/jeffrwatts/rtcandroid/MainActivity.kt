@@ -86,6 +86,12 @@ class MainActivity : AppCompatActivity() {
             buttonSdpPlan.text = if (useUnifiedPlan) "SDP: Unified" else "SDP: PlanB"
         }
 
+        val buttonLoopBackTest = findViewById<Button>(R.id.buttonLoopBackTest)
+        buttonLoopBackTest.setOnClickListener {
+            val intent = Intent(this, RTCLoopbackActivity::class.java)
+            startActivity(intent)
+        }
+
         buttonAuthenticate = findViewById<Button>(R.id.buttonAuthenticate)
         buttonAuthenticate.isEnabled = false
         buttonAuthenticate.setOnClickListener {
