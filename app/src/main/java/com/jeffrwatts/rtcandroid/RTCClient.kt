@@ -14,8 +14,8 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
     }
     private val rootEglBase: EglBase = EglBase.create()
 
+    private val peerConnectionFactory: PeerConnectionFactory by lazy { buildPeerConnectionFactory() }
     private var peerConnection: PeerConnection? = null
-    private var peerConnectionFactory: PeerConnectionFactory
     private var videoCapturer: VideoCapturer? = null
     private var dataChannel: DataChannel? = null
 
@@ -28,7 +28,7 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
             } ?: throw IllegalStateException()
         }
 
-    private fun buildPeerConnectionFactory(context: Context): PeerConnectionFactory {
+    private fun buildPeerConnectionFactory(): PeerConnectionFactory {
         val options = PeerConnectionFactory.InitializationOptions.builder(context)
             .setEnableInternalTracer(true)
             .setFieldTrials("WebRTC-H264HighProfile/Enabled/")
@@ -39,15 +39,7 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
             .builder()
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(rootEglBase.eglBaseContext))
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(rootEglBase.eglBaseContext, true, true))
-            //.setOptions(PeerConnectionFactory.Options().apply {
-            //    disableEncryption = true
-            //    disableNetworkMonitor = true
-            //} )
             .createPeerConnectionFactory()
-    }
-
-    init {
-        peerConnectionFactory = buildPeerConnectionFactory(context)
     }
 
     fun createPeerConnection(observer: PeerConnection.Observer) : Boolean {
@@ -95,7 +87,7 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
                         peer.addStream(localStream)
                     }
                     PeerConnection.SdpSemantics.UNIFIED_PLAN -> {
-                        peerConnection?.addTransceiver(localVideoTrack)
+                        peerConnection?.addTrack(localVideoTrack)
                     }
                 }
                 captureStarted = true

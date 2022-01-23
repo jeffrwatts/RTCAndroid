@@ -265,6 +265,8 @@ class ViewCameraActivity : AppCompatActivity() {
 
         override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {
             Log.d(TAG, "onAddTrack")
+            val videoTrack = p0?.track() as VideoTrack
+            videoTrack.addSink(surfaceViewRenderer)
         }
     }
 }
