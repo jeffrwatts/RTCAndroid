@@ -34,6 +34,7 @@ class ServeCameraActivity : AppCompatActivity() {
         buttonStartCapture.isEnabled = false
         buttonStartCapture.setOnClickListener {
             val captureStarted = rtcClient.startLocalVideoCapture(surfaceViewRenderer)
+            rtcClient.startLocalAudioCapture()
             buttonEndCapture.isEnabled = captureStarted
             buttonStartCapture.isEnabled = !captureStarted
         }
@@ -44,14 +45,15 @@ class ServeCameraActivity : AppCompatActivity() {
             finish()
         }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)!= PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), CAMERA_AUDIO_PERMISSION_REQUEST_CODE)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO), CAMERA_AUDIO_PERMISSION_REQUEST_CODE)
         } else {
-            onCameraPermissionGranted()
+            onCameraAudioPermissionsGranted()
         }
     }
 
-    private fun onCameraPermissionGranted() {
+    private fun onCameraAudioPermissionsGranted() {
         rtcClient = RTCClient(applicationContext)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
@@ -94,7 +96,7 @@ class ServeCameraActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == CAMERA_AUDIO_PERMISSION_REQUEST_CODE && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-            onCameraPermissionGranted()
+            onCameraAudioPermissionsGranted()
         } else {
             Toast.makeText(this, "Camera Permission Denied", Toast.LENGTH_LONG).show()
         }

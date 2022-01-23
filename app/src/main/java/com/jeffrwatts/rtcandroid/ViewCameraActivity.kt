@@ -170,8 +170,17 @@ class ViewCameraActivity : AppCompatActivity() {
         }
 
         override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {
-            val videoTrack = p0?.track() as VideoTrack
-            videoTrack.addSink(surfaceViewRenderer)
+            p0?.let { rtpReceiver ->
+                rtpReceiver.track()?.let { mediaStreamTrack ->
+                    if (mediaStreamTrack is VideoTrack) {
+                        mediaStreamTrack.addSink(surfaceViewRenderer)
+                    }
+                    if (mediaStreamTrack is AudioTrack) {
+                        mediaStreamTrack.setEnabled(true)
+                        mediaStreamTrack.setVolume(100.0)
+                    }
+                }
+            }
         }
     }
 }

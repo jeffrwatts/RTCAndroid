@@ -7,8 +7,9 @@ import java.lang.Exception
 
 class RTCClient (private val context: Context) {
     companion object {
-        const val TAG = "RTCClient"
-        private const val LOCAL_TRACK_ID = "local_track"
+        private const val TAG = "RTCClient"
+        private const val VIDEO_TRACK_ID = "video_track"
+        private const val AUDIO_TRACK_ID = "audio_track"
     }
     private val rootEglBase: EglBase = EglBase.create()
 
@@ -74,14 +75,24 @@ class RTCClient (private val context: Context) {
                 capture.startCapture(320, 240, 60)
 
                 // Create a Video Track for the Video Source and add to PeerConnection.
-                val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
+                val localVideoTrack = peerConnectionFactory.createVideoTrack(VIDEO_TRACK_ID, localVideoSource)
                 localVideoTrack.addSink(localVideoOutput)
+                localVideoTrack.setEnabled(true)
                 peerConnection?.addTrack(localVideoTrack)
 
                 captureStarted = true
             }
         }
         return captureStarted
+    }
+
+    fun startLocalAudioCapture() {
+        val audioSource = peerConnectionFactory.createAudioSource(MediaConstraints())
+        val localAudioTrack = peerConnectionFactory.createAudioTrack(AUDIO_TRACK_ID, audioSource).apply {
+            setEnabled(true)
+            setVolume(100.0)
+        }
+        peerConnection?.addTrack(localAudioTrack)
     }
 
     fun createOffer(sdpObserver: SdpObserver) {
