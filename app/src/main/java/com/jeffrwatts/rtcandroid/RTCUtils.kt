@@ -1,9 +1,12 @@
 package com.jeffrwatts.rtcandroid
 
+import android.util.Log
 import org.webrtc.*
 import java.lang.StringBuilder
 
 object RTCUtils {
+    const val TAG = "RTCUtils"
+
     private fun dumpMediaStreamTrack(mediaStreamTrack: MediaStreamTrack?): String {
         mediaStreamTrack?.let {
             val state: String = when(it.state()) {
@@ -35,6 +38,12 @@ object RTCUtils {
             encodings.append("; ")
         }
 
+        val streams = StringBuilder("Streams: ")
+        sender.streams.forEach {
+            streams.append((it))
+            streams.append("; ")
+        }
+
         val degradationPreference: String = when (sender.parameters.degradationPreference) {
             RtpParameters.DegradationPreference.BALANCED -> "degradationPreference = BALANCED"
             RtpParameters.DegradationPreference.DISABLED -> "degradationPreference = DISABLED"
@@ -44,7 +53,7 @@ object RTCUtils {
         }
 
         val track = dumpMediaStreamTrack(sender.track())
-        return "Sender: \r\n\t\t$id\r\n\t\t$codecs\r\n\t\t$encodings\r\n\t\t$degradationPreference\r\n\t\t$track\r\n"
+        return "Sender: \r\n\t\t$id\r\n\t\t$codecs\r\n\t\t$encodings\r\n\t\t$degradationPreference\r\n\t\t$track\r\n\t\t$streams"
     }
 
     private fun dumpReceiver(receiver: RtpReceiver): String {
@@ -110,4 +119,5 @@ object RTCUtils {
 
         return "Tranceiver:\r\n\t$mid\r\n\t$mediaType\r\n\t$direction\r\n\t$currentDirection\r\n\t$isStopped\r\n\t$sender\r\n\t$receiver"
     }
+
 }

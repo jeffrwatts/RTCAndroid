@@ -87,44 +87,24 @@ class RTCLoopbackActivity : AppCompatActivity() {
             serverPeerConnection.addStream(localStream)
         }
 
+        if (sdpSemantics == PeerConnection.SdpSemantics.UNIFIED_PLAN) {
+            serverPeerConnection.addTrack(serverVideoTrack)
+        }
+
 
         val mediaConstraints = MediaConstraints().apply {
-            if (sdpSemantics == PeerConnection.SdpSemantics.PLAN_B) {
-                mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
-            }
+            mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
         }
-
-        if (sdpSemantics == PeerConnection.SdpSemantics.UNIFIED_PLAN) {
-            val transceiver = viewerPeerConnection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.RECV_ONLY))
-            val videoTrack =  transceiver.receiver.track() as VideoTrack
-            videoTrack.addSink(viewerSurfaceViewRenderer)
-        }
-
-        inspectTranceivers("Before Create Offer.")
 
         viewerPeerConnection.createOffer(object : AppSdpObserver(){
             override fun onCreateSuccess(offerDescription: SessionDescription?) {
                 viewerPeerConnection.setLocalDescription(object : AppSdpObserver(){}, offerDescription)
-
                 // Adds the viewerPeerConnections transceivers to the serverPeerConnections list.
                 serverPeerConnection.setRemoteDescription(object : AppSdpObserver(){}, offerDescription)
-                inspectTranceivers("After Set Description Offer.")
-
-                // Adds a SEND_ONLY transceiver to the serverPeerConnections list
-                if (sdpSemantics == PeerConnection.SdpSemantics.UNIFIED_PLAN) {
-                    val transceiver = serverPeerConnection.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_ONLY))
-                    transceiver.sender.setTrack(serverVideoTrack, false)
-                }
-
-                inspectTranceivers("Before Create Answer.")
                 serverPeerConnection.createAnswer(object: AppSdpObserver(){
                     override fun onCreateSuccess(answerDescription: SessionDescription?) {
-                        inspectTranceivers("After Create Answer.")
                         serverPeerConnection.setLocalDescription(object : AppSdpObserver(){}, answerDescription)
-
-                        // This does not appear to add the server transceiver to the viewer oddly enough.
                         viewerPeerConnection.setRemoteDescription(object: AppSdpObserver(){}, answerDescription)
-                        inspectTranceivers("After Set Description Answer.")
                     }
                 }, mediaConstraints)
             }
