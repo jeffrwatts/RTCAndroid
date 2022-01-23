@@ -3,7 +3,6 @@ package com.jeffrwatts.rtcandroid
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
-import android.provider.MediaStore
 import android.util.Log
 import android.widget.Button
 import org.webrtc.*
@@ -179,12 +178,12 @@ class RTCLoopbackActivity : AppCompatActivity() {
         if (sdpSemantics == PeerConnection.SdpSemantics.UNIFIED_PLAN) {
             Log.d(TAG, "[$logTag] VIEWER TRANSCEIVERS =========")
             viewerPeerConnection.transceivers.forEach {
-                Log.d(TAG, RTCUtils.dumpTransceiverData(it))
+                Log.d(TAG, RTCUtils.RtpTransceiverToString(it))
             }
 
             Log.d(TAG, "[$logTag] SERVER TRANSCEIVERS =========")
             serverPeerConnection.transceivers.forEach {
-                Log.d(TAG, RTCUtils.dumpTransceiverData(it))
+                Log.d(TAG, RTCUtils.RtpTransceiverToString(it))
             }
 
             Log.d (TAG, "============================")

@@ -184,18 +184,6 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
         peerConnection?.addIceCandidate(iceCandidate)
     }
 
-    fun sendData(buffer: DataChannel.Buffer): Boolean {
-        var sentData = false
-        dataChannel?.let {
-            sentData = it.send(buffer)
-        }
-        return sentData
-    }
-
-    fun registerDataChannelObserver(dataChannelObserver: DataChannel.Observer) {
-        dataChannel?.registerObserver(dataChannelObserver)
-    }
-
     fun close () {
         dataChannel?.unregisterObserver()
         dataChannel?.close()

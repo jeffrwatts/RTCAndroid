@@ -7,7 +7,44 @@ import java.lang.StringBuilder
 object RTCUtils {
     const val TAG = "RTCUtils"
 
-    private fun dumpMediaStreamTrack(mediaStreamTrack: MediaStreamTrack?): String {
+    fun SignalingStateToString (signalingState: PeerConnection.SignalingState?) : String {
+        return when (signalingState) {
+            PeerConnection.SignalingState.CLOSED -> "CLOSED"
+            PeerConnection.SignalingState.HAVE_LOCAL_OFFER -> "HAVE_LOCAL_OFFER"
+            PeerConnection.SignalingState.HAVE_LOCAL_PRANSWER -> "HAVE_LOCAL_PRANSWER"
+            PeerConnection.SignalingState.HAVE_REMOTE_OFFER -> "HAVE_REMOTE_OFFER"
+            PeerConnection.SignalingState.HAVE_REMOTE_PRANSWER -> "HAVE_REMOTE_PRANSWER"
+            PeerConnection.SignalingState.STABLE -> "STABLE"
+            null -> "<null>"
+            else -> "UNKNOWN"
+        }
+    }
+
+    fun IceConnectionStateToString( iceConnectionState: PeerConnection.IceConnectionState?) : String {
+        return when (iceConnectionState) {
+            PeerConnection.IceConnectionState.CHECKING -> "CHECKING"
+            PeerConnection.IceConnectionState.COMPLETED -> "COMPLETED"
+            PeerConnection.IceConnectionState.CLOSED -> "CLOSED"
+            PeerConnection.IceConnectionState.CONNECTED -> "CONNECTED"
+            PeerConnection.IceConnectionState.DISCONNECTED -> "DISCONNECTED"
+            PeerConnection.IceConnectionState.FAILED -> "IFAILED"
+            PeerConnection.IceConnectionState.NEW -> "NEW"
+            null -> "<null>"
+            else -> "UNKNOWN"
+        }
+    }
+
+    fun IceGatheringStateToString (iceGatheringState: PeerConnection.IceGatheringState?) : String {
+        return when (iceGatheringState) {
+            PeerConnection.IceGatheringState.COMPLETE -> "COMPLETE"
+            PeerConnection.IceGatheringState.GATHERING -> "GATHERING"
+            PeerConnection.IceGatheringState.NEW -> "NEW"
+            null -> "<null>"
+            else -> "UNKNOWN"
+        }
+    }
+
+    private fun MediaStreamTrackToString(mediaStreamTrack: MediaStreamTrack?): String {
         mediaStreamTrack?.let {
             val state: String = when(it.state()) {
                 MediaStreamTrack.State.LIVE -> "LIVE"
@@ -19,7 +56,7 @@ object RTCUtils {
         return "No Track"
     }
 
-    private fun dumpSender(sender: RtpSender): String {
+    private fun RtpSenderToString(sender: RtpSender): String {
         val id = "ID: ${sender.id()}"
 
         val codecs = StringBuilder("Codecs: ")
@@ -52,11 +89,11 @@ object RTCUtils {
             else -> "degradationPreference = Unknown"
         }
 
-        val track = dumpMediaStreamTrack(sender.track())
+        val track = MediaStreamTrackToString(sender.track())
         return "Sender: \r\n\t\t$id\r\n\t\t$codecs\r\n\t\t$encodings\r\n\t\t$degradationPreference\r\n\t\t$track\r\n\t\t$streams"
     }
 
-    private fun dumpReceiver(receiver: RtpReceiver): String {
+    private fun RtpReceiverToString(receiver: RtpReceiver): String {
         val id = "ID: ${receiver.id()}"
 
         val codecs = StringBuilder("Codecs: ")
@@ -83,11 +120,11 @@ object RTCUtils {
             else -> "degradationPreference = Unknown"
         }
 
-        val track = dumpMediaStreamTrack(receiver.track())
+        val track = MediaStreamTrackToString(receiver.track())
         return "Receiver: \r\n\t\t$id\r\n\t\t$codecs\r\n\t\t$encodings\r\n\t\t$degradationPreference\r\n\t\t$track\r\n"
     }
 
-    fun dumpTransceiverData (rtpTransceiver: RtpTransceiver): String {
+    fun RtpTransceiverToString (rtpTransceiver: RtpTransceiver): String {
         val mid = "mid = $rtpTransceiver.mid"
 
         val mediaType: String = when (rtpTransceiver.mediaType) {
@@ -114,8 +151,8 @@ object RTCUtils {
 
         val isStopped = "isStopped = ${rtpTransceiver.isStopped}"
 
-        val sender = dumpSender(rtpTransceiver.sender)
-        val receiver = dumpReceiver(rtpTransceiver.receiver)
+        val sender = RtpSenderToString(rtpTransceiver.sender)
+        val receiver = RtpReceiverToString(rtpTransceiver.receiver)
 
         return "Tranceiver:\r\n\t$mid\r\n\t$mediaType\r\n\t$direction\r\n\t$currentDirection\r\n\t$isStopped\r\n\t$sender\r\n\t$receiver"
     }

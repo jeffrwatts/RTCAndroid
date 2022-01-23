@@ -35,9 +35,9 @@ class ViewCameraActivity : AppCompatActivity() {
 
     private var device_name: String? = null
 
-    private lateinit var buttonCreateOffer: Button
-    private lateinit var buttonSendOffer: Button
-    private lateinit var surfaceViewRenderer: SurfaceViewRenderer
+    private val buttonCreateOffer: Button by lazy { findViewById(R.id.buttonCreateOffer) }
+    private val buttonSendOffer: Button by lazy { findViewById(R.id.buttonSendOffer) }
+    private val surfaceViewRenderer: SurfaceViewRenderer by lazy { findViewById(R.id.surfaceView) }
 
     private lateinit var rtcClient: RTCClient
     private lateinit var signalingChannel: SignalingChannel
@@ -57,7 +57,6 @@ class ViewCameraActivity : AppCompatActivity() {
         val deviceFriendlyName = intent.getStringExtra(Constants.extra_device_friendly_name)
         textViewDeviceFriendlyName.text = "Device Name: $deviceFriendlyName"
 
-        buttonCreateOffer = findViewById<Button>(R.id.buttonCreateOffer)
         buttonCreateOffer.isEnabled = false
         buttonCreateOffer.setOnClickListener {
             rtcClient.createOffer(object : AppSdpObserver() {
@@ -69,7 +68,6 @@ class ViewCameraActivity : AppCompatActivity() {
             })
         }
 
-        buttonSendOffer = findViewById<Button>(R.id.buttonSendOffer)
         buttonSendOffer.isEnabled = false
         buttonSendOffer.setOnClickListener {
             offer?.let {
@@ -86,8 +84,6 @@ class ViewCameraActivity : AppCompatActivity() {
             rtcClient.close()
             finish()
         }
-
-        surfaceViewRenderer = findViewById<SurfaceViewRenderer>(R.id.surfaceView)
 
         // Instantiate auth service in case this is a Nest Camera.
         authService = AuthorizationService(this)
@@ -165,106 +161,28 @@ class ViewCameraActivity : AppCompatActivity() {
         })
     }
 
-    private fun registerDataChannelObserver() {
-        rtcClient.registerDataChannelObserver(object: DataChannel.Observer {
-            override fun onBufferedAmountChange(p0: Long) {
-                Log.d(TAG, "onBufferedAmountChange ${p0}")
-            }
-
-            override fun onStateChange() {
-                Log.d(TAG, "onStateChange")
-            }
-
-            override fun onMessage(p0: DataChannel.Buffer?) {
-                val message = p0?.data.toString()
-                Log.d(TAG, "onMessage")
-            }
-        })
-    }
-
-    private val peerConnectionObserver = object: PeerConnection.Observer {
+    private val peerConnectionObserver = object: AppPeerConnectionObserver() {
         override fun onSignalingChange(p0: PeerConnection.SignalingState?) {
-            runOnUiThread {
-                val signalingState: String = when (p0) {
-                    PeerConnection.SignalingState.CLOSED -> "Signaling State: CLOSED"
-                    PeerConnection.SignalingState.HAVE_LOCAL_OFFER -> "Signaling State: HAVE_LOCAL_OFFER"
-                    PeerConnection.SignalingState.HAVE_LOCAL_PRANSWER -> "Signaling State: HAVE_LOCAL_PRANSWER"
-                    PeerConnection.SignalingState.HAVE_REMOTE_OFFER -> "Signaling State: HAVE_REMOTE_OFFER"
-                    PeerConnection.SignalingState.HAVE_REMOTE_PRANSWER -> "Signaling State: HAVE_REMOTE_PRANSWER"
-                    PeerConnection.SignalingState.STABLE -> "Signaling State: STABLE"
-                    else -> "Signaling State: UNKNOWN"
-                }
-                findViewById<TextView>(R.id.textViewSignalingState).text = signalingState;
-                Log.d(TAG, "onSignalingChange: $signalingState")
-            }
+            runOnUiThread { findViewById<TextView>(R.id.textViewSignalingState).text = "Signaling State: ${RTCUtils.SignalingStateToString(p0)}"; }
         }
 
         override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
-            runOnUiThread {
-                val iceConnectionState: String = when (p0) {
-                    PeerConnection.IceConnectionState.CHECKING -> "Ice Connection State: CHECKING"
-                    PeerConnection.IceConnectionState.COMPLETED -> "Ice Connection State: COMPLETED"
-                    PeerConnection.IceConnectionState.CLOSED -> "Ice Connection State: CLOSED"
-                    PeerConnection.IceConnectionState.CONNECTED -> "Ice Connection State: CONNECTED"
-                    PeerConnection.IceConnectionState.DISCONNECTED -> "Ice Connection State: DISCONNECTED"
-                    PeerConnection.IceConnectionState.FAILED -> "Ice Connection State: FAILED"
-                    PeerConnection.IceConnectionState.NEW -> "Ice Connection State: NEW"
-                    else -> "Ice Connection State: UNKNOWN"
-                }
-                findViewById<TextView>(R.id.textViewIceConnectionState).text = iceConnectionState
-                Log.d(TAG, "onIceConnectionChange: $iceConnectionState")
-            }
-        }
-
-        override fun onIceConnectionReceivingChange(p0: Boolean) {
-            Log.d(TAG, "onIceConnectionReceivingChange")
+            runOnUiThread { findViewById<TextView>(R.id.textViewIceConnectionState).text = "Ice Connection State: ${RTCUtils.IceConnectionStateToString(p0)}" }
         }
 
         override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {
-            runOnUiThread {
-                val iceGatheringState: String = when (p0) {
-                    PeerConnection.IceGatheringState.COMPLETE -> "Ice Gathering State: COMPLETE"
-                    PeerConnection.IceGatheringState.GATHERING -> "Ice Gathering State: GATHERING"
-                    PeerConnection.IceGatheringState.NEW -> "Ice Gathering State: NEW"
-                    else -> "Ice Gathering State: UNKNOWN"
-                }
-                findViewById<TextView>(R.id.textViewIceGatheringState).text = iceGatheringState
-                Log.d(TAG, "onIceGatheringChange: $iceGatheringState")
-            }
-            Log.d(TAG, "onIceGatheringChange")
+            runOnUiThread { findViewById<TextView>(R.id.textViewIceGatheringState).text = "Ice Gathering State: ${RTCUtils.IceGatheringStateToString(p0)}" }
         }
 
         override fun onIceCandidate(p0: IceCandidate?) {
-            Log.d(TAG, "onIceCandidate")
-            if (!isNestDevice()) {
-                signalingChannel.sendIceCandidate(p0)
-            }
-            rtcClient.addIceCandidate(p0)
-        }
-
-        override fun onIceCandidatesRemoved(p0: Array<out IceCandidate>?) {
-            Log.d(TAG, "onIceCandidatesRemoved")
+            if (!isNestDevice()) { signalingChannel.sendIceCandidate(p0) }
         }
 
         override fun onAddStream(p0: MediaStream?) {
-            Log.d(TAG, "onAddStream")
             p0?.videoTracks?.get(0)?.addSink(surfaceViewRenderer)
         }
 
-        override fun onRemoveStream(p0: MediaStream?) {
-            Log.d(TAG, "onRemoveStream")
-        }
-
-        override fun onDataChannel(p0: DataChannel?) {
-            Log.d(TAG, "onDataChannel")
-        }
-
-        override fun onRenegotiationNeeded() {
-            Log.d(TAG, "onRenegotiationNeeded")
-        }
-
         override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {
-            Log.d(TAG, "onAddTrack")
             val videoTrack = p0?.track() as VideoTrack
             videoTrack.addSink(surfaceViewRenderer)
         }
