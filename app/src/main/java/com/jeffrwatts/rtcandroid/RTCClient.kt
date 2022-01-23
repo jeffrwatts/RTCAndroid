@@ -4,13 +4,11 @@ import android.content.Context
 import android.util.Log
 import org.webrtc.*
 import java.lang.Exception
-import java.lang.StringBuilder
 
-class RTCClient (private val context: Context, private val sdpSemantics: PeerConnection.SdpSemantics) {
+class RTCClient (private val context: Context) {
     companion object {
         const val TAG = "RTCClient"
         private const val LOCAL_TRACK_ID = "local_track"
-        private const val LOCAL_STREAM_ID = "local_track"
     }
     private val rootEglBase: EglBase = EglBase.create()
 
@@ -46,7 +44,7 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
         val iceServers = listOf(PeerConnection.IceServer.builder("stun:stun.l.google.com:19302").createIceServer())
         try {
             val rtcConfig = PeerConnection.RTCConfiguration(iceServers)
-            rtcConfig.sdpSemantics = sdpSemantics
+            rtcConfig.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             peerConnection = peerConnectionFactory.createPeerConnection(rtcConfig, observer)
         } catch (ex: Exception) {
             Log.e(TAG, "Failed to create Peer Connection", ex)
@@ -75,21 +73,11 @@ class RTCClient (private val context: Context, private val sdpSemantics: PeerCon
                 capture.initialize(surfaceTextureHelper, localVideoOutput.context, localVideoSource.capturerObserver)
                 capture.startCapture(320, 240, 60)
 
-                // Create a Video Track for the Video Source.
+                // Create a Video Track for the Video Source and add to PeerConnection.
                 val localVideoTrack = peerConnectionFactory.createVideoTrack(LOCAL_TRACK_ID, localVideoSource)
                 localVideoTrack.addSink(localVideoOutput)
+                peerConnection?.addTrack(localVideoTrack)
 
-                // Connect the video source to the PeerConnection.
-                when (sdpSemantics) {
-                    PeerConnection.SdpSemantics.PLAN_B -> {
-                        val localStream = peerConnectionFactory.createLocalMediaStream(LOCAL_STREAM_ID)
-                        localStream.addTrack(localVideoTrack)
-                        peer.addStream(localStream)
-                    }
-                    PeerConnection.SdpSemantics.UNIFIED_PLAN -> {
-                        peerConnection?.addTrack(localVideoTrack)
-                    }
-                }
                 captureStarted = true
             }
         }

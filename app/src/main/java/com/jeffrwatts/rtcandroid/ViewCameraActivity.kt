@@ -68,16 +68,14 @@ class ViewCameraActivity : AppCompatActivity() {
         authService = AuthorizationService(this)
 
         // Create RTC Peer Connection.
-        val useUnifiedPlan = intent.getBooleanExtra(Constants.extra_use_unified_plan, false)
-        val sdpSemantics = if (useUnifiedPlan) PeerConnection.SdpSemantics.UNIFIED_PLAN else PeerConnection.SdpSemantics.PLAN_B
-        createRTCPeerConnection(sdpSemantics)
+        createRTCPeerConnection()
 
         // Instantiate the signaling channel.
         createSignalingChannel()
     }
 
-    private fun createRTCPeerConnection(sdpSemantics: PeerConnection.SdpSemantics) {
-        rtcClient = RTCClient(applicationContext, sdpSemantics)
+    private fun createRTCPeerConnection() {
+        rtcClient = RTCClient(applicationContext)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
     }
@@ -169,10 +167,6 @@ class ViewCameraActivity : AppCompatActivity() {
 
         override fun onIceCandidate(p0: IceCandidate?) {
             if (!isNestDevice()) { signalingChannel.sendIceCandidate(p0) }
-        }
-
-        override fun onAddStream(p0: MediaStream?) {
-            p0?.videoTracks?.get(0)?.addSink(surfaceViewRenderer)
         }
 
         override fun onAddTrack(p0: RtpReceiver?, p1: Array<out MediaStream>?) {

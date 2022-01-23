@@ -7,8 +7,6 @@ import android.os.Bundle
 import android.util.Log
 import android.widget.Button
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -42,7 +40,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var nestDevicesView: RecyclerView
     private lateinit var authService: AuthorizationService
     private var authServiceConfig: AuthorizationServiceConfiguration? = null
-    private var useUnifiedPlan = false
 
     private val nestDeviceViewModel by lazy { ViewModelProvider(this).get(NestDeviceViewModel::class.java) }
 
@@ -67,23 +64,14 @@ class MainActivity : AppCompatActivity() {
         val buttonServeCamera = findViewById<Button>(R.id.buttonServeCamera)
         buttonServeCamera.setOnClickListener {
             val intent = Intent(this, ServeCameraActivity::class.java)
-            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
             startActivity(intent)
         }
 
         val buttonViewCamera = findViewById<Button>(R.id.buttonViewCamera)
         buttonViewCamera.setOnClickListener {
             val intent = Intent(this, ViewCameraActivity::class.java)
-            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
             intent.putExtra(Constants.extra_device_friendly_name, "Remote Android Camera")
             startActivity(intent)
-        }
-
-        val buttonSdpPlan = findViewById<Button>(R.id.buttonSdpPlan)
-        buttonSdpPlan.text = if (useUnifiedPlan) "SDP: Unified" else "SDP: PlanB"
-        buttonSdpPlan.setOnClickListener {
-            useUnifiedPlan = !useUnifiedPlan
-            buttonSdpPlan.text = if (useUnifiedPlan) "SDP: Unified" else "SDP: PlanB"
         }
 
         val buttonLoopBackTest = findViewById<Button>(R.id.buttonLoopBackTest)
@@ -107,7 +95,6 @@ class MainActivity : AppCompatActivity() {
         nestDevicesView = findViewById(R.id.recyclerViewNestDevices)
         nestDeviceAdapter = NestDeviceAdapter { device ->
             val intent = Intent(this, ViewCameraActivity::class.java)
-            intent.putExtra(Constants.extra_use_unified_plan, useUnifiedPlan)
             intent.putExtra(Constants.extra_device_name, device.name)
             intent.putExtra(Constants.extra_device_friendly_name, device.traits.deviceInfoTrait.customName)
             startActivity(intent)

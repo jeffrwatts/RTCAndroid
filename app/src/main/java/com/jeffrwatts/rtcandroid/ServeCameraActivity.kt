@@ -20,8 +20,6 @@ class ServeCameraActivity : AppCompatActivity() {
         private const val CAMERA_AUDIO_PERMISSION_REQUEST_CODE = 1
     }
 
-    private var sdpSemantics = PeerConnection.SdpSemantics.PLAN_B
-
     private val buttonStartCapture: Button by lazy { findViewById(R.id.buttonStartCapture) }
     private val buttonEndCapture: Button by lazy { findViewById(R.id.buttonEndCapture) }
     private val surfaceViewRenderer: SurfaceViewRenderer by lazy { findViewById(R.id.surfaceView) }
@@ -32,9 +30,6 @@ class ServeCameraActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_serve_camera)
-
-        val useUnifiedPlan = intent.getBooleanExtra(Constants.extra_use_unified_plan, false)
-        sdpSemantics = if (useUnifiedPlan) PeerConnection.SdpSemantics.UNIFIED_PLAN else PeerConnection.SdpSemantics.PLAN_B
 
         buttonStartCapture.isEnabled = false
         buttonStartCapture.setOnClickListener {
@@ -57,7 +52,7 @@ class ServeCameraActivity : AppCompatActivity() {
     }
 
     private fun onCameraPermissionGranted() {
-        rtcClient = RTCClient(applicationContext, sdpSemantics)
+        rtcClient = RTCClient(applicationContext)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
 
