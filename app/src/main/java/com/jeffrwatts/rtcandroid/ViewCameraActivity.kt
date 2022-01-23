@@ -35,13 +35,11 @@ class ViewCameraActivity : AppCompatActivity() {
 
     private var device_name: String? = null
 
-    private val buttonCreateOffer: Button by lazy { findViewById(R.id.buttonCreateOffer) }
     private val buttonSendOffer: Button by lazy { findViewById(R.id.buttonSendOffer) }
     private val surfaceViewRenderer: SurfaceViewRenderer by lazy { findViewById(R.id.surfaceView) }
 
     private lateinit var rtcClient: RTCClient
     private lateinit var signalingChannel: SignalingChannel
-    private var offer: SessionDescription? = null
 
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
 
@@ -57,27 +55,8 @@ class ViewCameraActivity : AppCompatActivity() {
         val deviceFriendlyName = intent.getStringExtra(Constants.extra_device_friendly_name)
         textViewDeviceFriendlyName.text = "Device Name: $deviceFriendlyName"
 
-        buttonCreateOffer.isEnabled = false
-        buttonCreateOffer.setOnClickListener {
-            rtcClient.createOffer(object : AppSdpObserver() {
-                override fun onCreateSuccess(p0: SessionDescription?) {
-                    super.onCreateSuccess(p0)
-                    offer = p0
-                    runOnUiThread { buttonSendOffer.isEnabled = true }
-                }
-            })
-        }
-
         buttonSendOffer.isEnabled = false
-        buttonSendOffer.setOnClickListener {
-            offer?.let {
-                if (!isNestDevice()) {
-                    signalingChannel.sendSessionDescription(it)
-                } else {
-                    sendOffer(it.description)
-                }
-            }
-        }
+        buttonSendOffer.setOnClickListener { sendOffer() }
 
         val buttonClose = findViewById<Button>(R.id.buttonClose)
         buttonClose.setOnClickListener {
@@ -105,7 +84,7 @@ class ViewCameraActivity : AppCompatActivity() {
 
     private fun createSignalingChannel() {
         signalingChannel = SignalingChannel()
-        signalingChannel.onConnectionEstablished = { runOnUiThread { buttonCreateOffer.isEnabled = true } }
+        signalingChannel.onConnectionEstablished = { runOnUiThread { buttonSendOffer.isEnabled = true } }
         signalingChannel.onError = { e-> runOnUiThread { Toast.makeText(this, e.localizedMessage, Toast.LENGTH_LONG).show() } }
         signalingChannel.onIceCandidateReceived = { iceCandidate -> rtcClient.addIceCandidate(iceCandidate) }
 
@@ -123,7 +102,21 @@ class ViewCameraActivity : AppCompatActivity() {
         return json
     }
 
-    private fun sendOffer(sdpOffer: String) {
+    private fun sendOffer() {
+        rtcClient.createOffer(object : AppSdpObserver() {
+            override fun onCreateSuccess(p0: SessionDescription?) {
+                p0?.let { sessionDescription ->
+                    if (!isNestDevice()) {
+                        signalingChannel.sendSessionDescription(p0)
+                    } else {
+                        sendOfferToNestDevice(sessionDescription.description)
+                    }
+                }
+            }
+        })
+    }
+
+    private fun sendOfferToNestDevice(sdpOffer: String) {
         AuthStateManager.getCurrent().performActionWithFreshTokens(authService, object: AuthState.AuthStateAction{
             override fun execute(accessToken: String?, idToken: String?, ex: AuthorizationException?) {
                 accessToken?.let {
