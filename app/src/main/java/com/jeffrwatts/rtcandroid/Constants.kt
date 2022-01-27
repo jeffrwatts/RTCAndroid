@@ -12,5 +12,8 @@ class Constants {
 
         const val extra_device_name = "device_name"
         const val extra_device_friendly_name = "device_friendly_name"
+
+        const val camera_data_channel = "camera_data_channel"
+        const val viewer_data_channel = "viewer_data_channel"
     }
 }

@@ -44,7 +44,7 @@ object RTCUtils {
         }
     }
 
-    private fun MediaStreamTrackToString(mediaStreamTrack: MediaStreamTrack?): String {
+    fun MediaStreamTrackToString(mediaStreamTrack: MediaStreamTrack?): String {
         mediaStreamTrack?.let {
             val state: String = when(it.state()) {
                 MediaStreamTrack.State.LIVE -> "LIVE"
@@ -56,7 +56,7 @@ object RTCUtils {
         return "No Track"
     }
 
-    private fun RtpSenderToString(sender: RtpSender): String {
+    fun RtpSenderToString(sender: RtpSender): String {
         val id = "ID: ${sender.id()}"
 
         val codecs = StringBuilder("Codecs: ")
@@ -93,7 +93,7 @@ object RTCUtils {
         return "Sender: \r\n\t\t$id\r\n\t\t$codecs\r\n\t\t$encodings\r\n\t\t$degradationPreference\r\n\t\t$track\r\n\t\t$streams"
     }
 
-    private fun RtpReceiverToString(receiver: RtpReceiver): String {
+    fun RtpReceiverToString(receiver: RtpReceiver): String {
         val id = "ID: ${receiver.id()}"
 
         val codecs = StringBuilder("Codecs: ")
@@ -157,4 +157,24 @@ object RTCUtils {
         return "Tranceiver:\r\n\t$mid\r\n\t$mediaType\r\n\t$direction\r\n\t$currentDirection\r\n\t$isStopped\r\n\t$sender\r\n\t$receiver"
     }
 
+    fun DataChannelStateToString(dataChannelState: DataChannel.State): String {
+        return when (dataChannelState) {
+            DataChannel.State.CONNECTING -> "CONNECTING"
+            DataChannel.State.OPEN -> "OPEN"
+            DataChannel.State.CLOSING -> "CLOSING"
+            DataChannel.State.CLOSED -> "CLOSED"
+            else -> "Unknown"
+        }
+    }
+
+    fun DataChannelToString(dataChannel: DataChannel?):String {
+        dataChannel?.let {
+            val id = "id = ${it.id()}"
+            val label = "label = ${it.label()}"
+            val state = "state = ${it.state()}"
+
+            return "DataChannel: $id; $label; $state"
+        }
+        return "DataChannel is <null>"
+    }
 }

@@ -16,7 +16,6 @@ class RTCClient (private val context: Context) {
     private val peerConnectionFactory: PeerConnectionFactory by lazy { buildPeerConnectionFactory() }
     private var peerConnection: PeerConnection? = null
     private var videoCapturer: VideoCapturer? = null
-    private var dataChannel: DataChannel? = null
 
     private fun getVideoCapturer(context: Context) =
         Camera2Enumerator(context).run {
@@ -95,14 +94,17 @@ class RTCClient (private val context: Context) {
         peerConnection?.addTrack(localAudioTrack)
     }
 
+    fun createDataChannel(label: String) : DataChannel? {
+        // Leave ownership with caller.
+        return peerConnection?.createDataChannel(label, DataChannel.Init())
+    }
+
     fun createOffer(sdpObserver: SdpObserver) {
         peerConnection?.let {
             val constraints = MediaConstraints().apply {
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveVideo", "true"))
                 mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
             }
-
-            dataChannel = it.createDataChannel("sendDataChannel", DataChannel.Init())
 
             it.createOffer(object : SdpObserver by sdpObserver {
                 override fun onCreateSuccess(desc: SessionDescription?) {
@@ -184,8 +186,6 @@ class RTCClient (private val context: Context) {
     }
 
     fun close () {
-        dataChannel?.unregisterObserver()
-        dataChannel?.close()
         videoCapturer?.stopCapture()
         peerConnection?.close()
     }

@@ -26,20 +26,24 @@ import net.openid.appauth.AuthorizationService
 import org.json.JSONObject
 import org.webrtc.*
 import java.lang.Exception
+import java.nio.ByteBuffer
 
 @ExperimentalCoroutinesApi
 class ViewCameraActivity : AppCompatActivity() {
     companion object {
-        const val TAG = "ViewCameraActivity"
+        private const val TAG = "ViewCameraActivity"
     }
 
     private var device_name: String? = null
 
     private val buttonSendOffer: Button by lazy { findViewById(R.id.buttonSendOffer) }
     private val surfaceViewRenderer: SurfaceViewRenderer by lazy { findViewById(R.id.surfaceView) }
+    private val buttonSendDataChannel: Button by lazy { findViewById(R.id.buttonSendData) }
 
     private lateinit var rtcClient: RTCClient
     private lateinit var signalingChannel: SignalingChannel
+    private var sendDataChannel: DataChannel? = null
+    private var recvDataChannel: DataChannel? = null
 
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
 
@@ -58,9 +62,14 @@ class ViewCameraActivity : AppCompatActivity() {
         buttonSendOffer.isEnabled = false
         buttonSendOffer.setOnClickListener { sendOffer() }
 
+        buttonSendDataChannel.isEnabled = false
+        buttonSendDataChannel.setOnClickListener { sendData() }
+
         val buttonClose = findViewById<Button>(R.id.buttonClose)
         buttonClose.setOnClickListener {
             rtcClient.close()
+            sendDataChannel?.close()
+            recvDataChannel?.close()
             finish()
         }
 
@@ -78,11 +87,23 @@ class ViewCameraActivity : AppCompatActivity() {
         rtcClient = RTCClient(applicationContext)
         rtcClient.createPeerConnection(peerConnectionObserver)
         rtcClient.initSurfaceView(surfaceViewRenderer)
+        sendDataChannel = rtcClient.createDataChannel(Constants.viewer_data_channel)
+        sendDataChannel?.registerObserver(object: AppDataChannelObserver(){
+            override fun onStateChange() {
+                runOnUiThread {
+                    buttonSendDataChannel.isEnabled = (sendDataChannel?.state() == DataChannel.State.OPEN)
+                }
+            }
+        })
     }
 
     private fun createSignalingChannel() {
         signalingChannel = SignalingChannel()
-        signalingChannel.onConnectionEstablished = { runOnUiThread { buttonSendOffer.isEnabled = true } }
+        signalingChannel.onConnectionEstablished = {
+            runOnUiThread {
+                buttonSendOffer.isEnabled = true
+            }
+        }
         signalingChannel.onError = { e-> runOnUiThread { Toast.makeText(this, e.localizedMessage, Toast.LENGTH_LONG).show() } }
         signalingChannel.onIceCandidateReceived = { iceCandidate -> rtcClient.addIceCandidate(iceCandidate) }
 
@@ -98,6 +119,10 @@ class ViewCameraActivity : AppCompatActivity() {
         jsonCommand.put("params", jsonSdpOffer)
         val json = jsonCommand.toString()
         return json
+    }
+
+    private fun sendData() {
+        sendDataChannel?.send(DataChannel.Buffer(ByteBuffer.wrap("From Viewer".encodeToByteArray()),false))
     }
 
     private fun sendOffer() {
@@ -179,6 +204,31 @@ class ViewCameraActivity : AppCompatActivity() {
                         mediaStreamTrack.setEnabled(true)
                         mediaStreamTrack.setVolume(100.0)
                     }
+                }
+            }
+        }
+
+        override fun onDataChannel(p0: DataChannel?) {
+            // onDataChannel appears to be called twice.  Once with the DataChannel that we receive data on, and once
+            // with what appears to be the channel we send data on, but is different in terms of ID and label.
+            // So if we want to store a reference to that dataChannel that is incoming, compare against that
+            // channels label.  Alternatively, it also appears to work that you can simply register another observer
+            // on every callback and still get messages passed.
+            p0?.let { dataChannel ->
+                Log.d(TAG, "onDataChannel: ${RTCUtils.DataChannelToString(dataChannel)}")
+                if (dataChannel.label().contentEquals(Constants.camera_data_channel,false)) {
+                    Log.d(TAG, "Matched Data Channel")
+                    recvDataChannel = dataChannel
+                    recvDataChannel?.registerObserver(object: AppDataChannelObserver(){
+                        override fun onMessage(p0: DataChannel.Buffer?) {
+                            p0?.let { buffer ->
+                                val message = if(buffer.binary) "Binary Data" else charset("UTF_8").decode(buffer.data)
+                                runOnUiThread {
+                                    Toast.makeText(this@ViewCameraActivity, message, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    })
                 }
             }
         }
