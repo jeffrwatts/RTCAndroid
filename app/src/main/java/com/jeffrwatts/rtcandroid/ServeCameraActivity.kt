@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
@@ -38,7 +39,9 @@ class ServeCameraActivity : AppCompatActivity() {
         buttonStartCapture.isEnabled = false
         buttonStartCapture.setOnClickListener {
             val captureStarted = rtcClient.startLocalVideoCapture(surfaceViewRenderer)
-            //rtcClient.startLocalAudioCapture()
+            if (findViewById<CheckBox>(R.id.checkBoxIncludeAudio).isChecked) {
+                rtcClient.startLocalAudioCapture()
+            }
             buttonEndCapture.isEnabled = captureStarted
             buttonStartCapture.isEnabled = !captureStarted
         }
