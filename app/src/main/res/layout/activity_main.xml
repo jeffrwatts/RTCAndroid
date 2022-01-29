@@ -8,16 +8,28 @@
 
 
     <Button
-        android:id="@+id/buttonServeCamera"
+        android:id="@+id/buttonShareCamera"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="8dp"
         android:layout_marginEnd="8dp"
-        android:text="Serve Camera"
+        android:text="Share Camera"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
+
+    <Button
+        android:id="@+id/buttonShareScreen"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="8dp"
+        android:text="Share Screen"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/buttonShareCamera" />
 
     <Button
         android:id="@+id/buttonViewCamera"
@@ -29,7 +41,7 @@
         android:text="View Camera"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/buttonServeCamera" />
+        app:layout_constraintTop_toBottomOf="@+id/buttonShareScreen" />
 
     <Button
         android:id="@+id/buttonLoopBackTest"
@@ -44,43 +56,16 @@
         app:layout_constraintTop_toBottomOf="@+id/buttonViewCamera" />
 
     <Button
-        android:id="@+id/buttonAuthenticate"
+        android:id="@+id/buttonNestDevices"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:layout_marginTop="32dp"
+        android:layout_marginTop="8dp"
         android:layout_marginEnd="8dp"
-        android:text="Authenticate Nest"
+        android:text="Nest Devices"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="1.0"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/buttonLoopBackTest" />
-
-    <Button
-        android:id="@+id/buttonRefreshDevices"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="8dp"
-        android:text="Refresh Device List"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/buttonAuthenticate" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerViewNestDevices"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="8dp"
-        android:layout_marginBottom="8dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/buttonRefreshDevices" />
-
 
 
 </androidx.constraintlayout.widget.ConstraintLayout>
