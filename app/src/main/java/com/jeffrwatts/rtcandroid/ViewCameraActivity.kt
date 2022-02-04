@@ -6,7 +6,9 @@ import android.util.Log
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
+import com.google.gson.Gson
 import io.ktor.client.*
+import io.ktor.client.call.*
 import io.ktor.client.engine.cio.*
 import io.ktor.client.features.*
 import io.ktor.client.request.*
@@ -46,6 +48,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private var recvDataChannel: DataChannel? = null
 
     private fun isNestDevice(): Boolean {return !device_name.isNullOrBlank()}
+    private var nestSdpAnswer: NestSdpAnswer? = null
 
     private lateinit var authService: AuthorizationService
 
@@ -79,8 +82,13 @@ class ViewCameraActivity : AppCompatActivity() {
         // Create RTC Peer Connection.
         createRTCPeerConnection()
 
-        // Instantiate the signaling channel.
-        createSignalingChannel()
+        // Instantiate the signaling channel, if this is not a Nest device.
+        if (isNestDevice()) {
+            buttonSendOffer.isEnabled = true
+        } else {
+            createSignalingChannel()
+        }
+
     }
 
     private fun createRTCPeerConnection() {
@@ -115,7 +123,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private fun buildGenerateWbRtcCommand (sdpOffer: String): String {
         val jsonCommand = JSONObject("{ \"command\" : \"sdm.devices.commands.CameraLiveStream.GenerateWebRtcStream\"}")
         val jsonSdpOffer = JSONObject()
-        jsonSdpOffer.put("sdpOffer", sdpOffer)
+        jsonSdpOffer.put("offer_sdp", sdpOffer) // offer_sdp differs from documentation.  Suspect a break here for future 400 errors.
         jsonCommand.put("params", jsonSdpOffer)
         val json = jsonCommand.toString()
         return json
@@ -132,7 +140,7 @@ class ViewCameraActivity : AppCompatActivity() {
                     if (!isNestDevice()) {
                         signalingChannel.sendSessionDescription(p0)
                     } else {
-                        sendOfferToNestDevice(sessionDescription.description)
+                        sendOfferToNestDevice(p0.description)
                     }
                 }
             }
@@ -159,10 +167,7 @@ class ViewCameraActivity : AppCompatActivity() {
 
                         try {
                             statement.execute { response ->
-                                runOnUiThread {
-                                    Toast.makeText(this@ViewCameraActivity, "Got Answer!!!", Toast.LENGTH_LONG).show()
-                                }
-                                Log.d(TAG, "GenerateWbRtcCommand::Success")
+                                onNestDeviceAnswer(response.receive())
                             }
 
                         } catch (e: Exception) {
@@ -175,6 +180,14 @@ class ViewCameraActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    private fun onNestDeviceAnswer(responseBody: String) {
+        val nestSdpAnswerResponse = Gson().fromJson<NestSdpAnswerResponse>(responseBody, NestSdpAnswerResponse::class.java)
+        nestSdpAnswer = nestSdpAnswerResponse.results
+        nestSdpAnswer?.let { answer->
+            rtcClient.onRemoteSessionReceived(SessionDescription(SessionDescription.Type.ANSWER, answer.answerSdp))
+        }
     }
 
     private val peerConnectionObserver = object: AppPeerConnectionObserver() {

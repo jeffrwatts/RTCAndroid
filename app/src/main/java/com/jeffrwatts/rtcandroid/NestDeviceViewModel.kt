@@ -19,9 +19,9 @@ import net.openid.appauth.AuthorizationException
 import net.openid.appauth.AuthorizationService
 
 class NestDeviceViewModel : ViewModel() {
-    private var devices = MutableLiveData<List<Device>>()
+    private var devices = MutableLiveData<List<NestDevice>>()
 
-    fun getDevices(context: Context, forceRefresh: Boolean): LiveData<List<Device>> {
+    fun getDevices(context: Context, forceRefresh: Boolean): LiveData<List<NestDevice>> {
         if (devices.value.isNullOrEmpty() || forceRefresh) {
             val authservice = AuthorizationService(context)
             AuthStateManager.getCurrent().performActionWithFreshTokens(authservice, object: AuthState.AuthStateAction{
@@ -49,7 +49,7 @@ class NestDeviceViewModel : ViewModel() {
 
             statement.execute { response ->
                 val devicesResponse = response.receive<String>()
-                val parsedDeviceResponse = Gson().fromJson<Devices>(devicesResponse, Devices::class.java)
+                val parsedDeviceResponse = Gson().fromJson<NestDevices>(devicesResponse, NestDevices::class.java)
                 devices.postValue(parsedDeviceResponse.devices)
             }
         }

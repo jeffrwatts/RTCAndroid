@@ -62,7 +62,7 @@ dependencies {
     implementation 'net.openid:appauth:0.10.0'
 
     // Web RTC
-    implementation 'org.webrtc:google-webrtc:1.0.32006'
+    implementation 'org.webrtc:google-webrtc:1.0.+'
 
     // KTOR
     implementation("io.ktor:ktor-client-android:1.6.7")

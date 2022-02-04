@@ -10,10 +10,10 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import kotlin.text.StringBuilder
 
-class NestDeviceAdapter (private val onClick: (Device)->Unit)
-    : ListAdapter<Device, NestDeviceAdapter.NestDeviceViewHolder> (NestDeviceDiffCallback)
+class NestDeviceAdapter (private val onClick: (NestDevice)->Unit)
+    : ListAdapter<NestDevice, NestDeviceAdapter.NestDeviceViewHolder> (NestDeviceDiffCallback)
 {
-    class NestDeviceViewHolder(itemView: View, val onClick: (Device) -> Unit) : RecyclerView.ViewHolder(itemView) {
+    class NestDeviceViewHolder(itemView: View, val onClick: (NestDevice) -> Unit) : RecyclerView.ViewHolder(itemView) {
         companion object {
             const val typeCAMERA = "sdm.devices.types.CAMERA"
             const val typeDOORBELL = "sdm.devices.types.DOORBELL"
@@ -42,7 +42,7 @@ class NestDeviceAdapter (private val onClick: (Device)->Unit)
             return "${resolution.width} x ${resolution.height}"
         }
 
-        fun bind(device: Device) {
+        fun bind(device: NestDevice) {
             if ( device.type.contentEquals(typeCAMERA)) {
                 imageViewDevice.setImageResource(R.drawable.nest_cam_outdoor)
             } else if (device.type.contentEquals(typeDOORBELL)) {
@@ -61,13 +61,13 @@ class NestDeviceAdapter (private val onClick: (Device)->Unit)
         }
     }
 
-    object NestDeviceDiffCallback : DiffUtil.ItemCallback<Device>() {
-        override fun areItemsTheSame(oldItem: Device, newItem: Device): Boolean {
+    object NestDeviceDiffCallback : DiffUtil.ItemCallback<NestDevice>() {
+        override fun areItemsTheSame(oldItem: NestDevice, newItem: NestDevice): Boolean {
             val areItemsTheSame = oldItem.name == newItem.name
             return areItemsTheSame
         }
 
-        override fun areContentsTheSame(oldItem: Device, newItem: Device): Boolean {
+        override fun areContentsTheSame(oldItem: NestDevice, newItem: NestDevice): Boolean {
             val areContentsTheSame = oldItem == newItem
             return areContentsTheSame
         }

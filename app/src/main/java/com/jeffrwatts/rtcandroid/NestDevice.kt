@@ -19,10 +19,10 @@ data class Traits (@SerializedName(value="sdm.devices.traits.Info") val deviceIn
                    @SerializedName(value="sdm.devices.traits.CameraLiveStream") val cameraLiveStreamTrait: CameraLiveStreamTrait,
                    @SerializedName(value="sdm.devices.traits.CameraImage") val cameraImageTrait: CameraImageTrait)
 
-data class Device(val name:String,
+data class NestDevice(val name:String,
                   val type: String,
                   val assignee: String,
                   val traits: Traits,
                   val parentRelations: List<Parent>)
 
-data class  Devices (val devices: List<Device>)
+data class  NestDevices (val devices: List<NestDevice>)
