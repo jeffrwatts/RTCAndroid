@@ -64,6 +64,16 @@ class NestDeviceActivity : AppCompatActivity() {
             val intent = Intent(this, ViewCameraActivity::class.java)
             intent.putExtra(Constants.extra_device_name, device.name)
             intent.putExtra(Constants.extra_device_friendly_name, device.traits.deviceInfoTrait.customName)
+
+            if (device.type.contentEquals(NestDeviceAdapter.NestDeviceViewHolder.typeDOORBELL)) {
+                // Flip height and width on doorbell.
+                intent.putExtra(Constants.extra_device_video_width, device.traits.cameraLiveStreamTrait.maxVideoResolution.height)
+                intent.putExtra(Constants.extra_device_video_height, device.traits.cameraLiveStreamTrait.maxVideoResolution.width)
+            } else {
+                intent.putExtra(Constants.extra_device_video_width, device.traits.cameraLiveStreamTrait.maxVideoResolution.width)
+                intent.putExtra(Constants.extra_device_video_height, device.traits.cameraLiveStreamTrait.maxVideoResolution.height)
+            }
+
             startActivity(intent)
         }
 

@@ -3,6 +3,7 @@ package com.jeffrwatts.rtcandroid
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.util.Log
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
@@ -17,6 +18,7 @@ import io.ktor.client.response.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.util.*
+import io.ktor.utils.io.*
 import kotlinx.android.synthetic.main.activity_view_camera.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +125,7 @@ class ViewCameraActivity : AppCompatActivity() {
     private fun buildGenerateWbRtcCommand (sdpOffer: String): String {
         val jsonCommand = JSONObject("{ \"command\" : \"sdm.devices.commands.CameraLiveStream.GenerateWebRtcStream\"}")
         val jsonSdpOffer = JSONObject()
-        jsonSdpOffer.put("offer_sdp", sdpOffer) // offer_sdp differs from documentation.  Suspect a break here for future 400 errors.
+        jsonSdpOffer.put("offerSdp", sdpOffer) // offer_sdp differs from documentation.  Suspect a break here for future 400 errors.
         jsonCommand.put("params", jsonSdpOffer)
         val json = jsonCommand.toString()
         return json
@@ -134,6 +136,12 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun sendOffer() {
+        buttonSendOffer.isEnabled = false
+        if (isNestDevice()) {
+            val width = intent.getIntExtra(Constants.extra_device_video_width, 640)
+            val height = intent.getIntExtra(Constants.extra_device_video_height, 480)
+            sizeVideo(width,height)
+        }
         rtcClient.createOffer(object : AppSdpObserver() {
             override fun onCreateSuccess(p0: SessionDescription?) {
                 p0?.let { sessionDescription ->
@@ -183,11 +191,23 @@ class ViewCameraActivity : AppCompatActivity() {
     }
 
     private fun onNestDeviceAnswer(responseBody: String) {
-        val nestSdpAnswerResponse = Gson().fromJson<NestSdpAnswerResponse>(responseBody, NestSdpAnswerResponse::class.java)
+        val nestSdpAnswerResponse = Gson().fromJson(responseBody, NestSdpAnswerResponse::class.java)
         nestSdpAnswer = nestSdpAnswerResponse.results
         nestSdpAnswer?.let { answer->
             rtcClient.onRemoteSessionReceived(SessionDescription(SessionDescription.Type.ANSWER, answer.answerSdp))
         }
+    }
+
+    private fun sizeVideo(width: Int, height: Int) {
+        val aspectRatio = width.toFloat() / height.toFloat()
+
+        if (aspectRatio > 1) {
+            surfaceViewRenderer.layoutParams.height = (surfaceViewRenderer.measuredWidth / aspectRatio).toInt()
+        } else {
+            surfaceViewRenderer.layoutParams.width = (surfaceViewRenderer.measuredHeight * aspectRatio).toInt()
+        }
+        surfaceViewRenderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FILL)
+        surfaceViewRenderer.setMirror(false)
     }
 
     private val peerConnectionObserver = object: AppPeerConnectionObserver() {
